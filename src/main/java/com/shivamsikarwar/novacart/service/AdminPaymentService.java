@@ -4,6 +4,7 @@ import com.shivamsikarwar.novacart.dto.PaymentResponseDto;
 import com.shivamsikarwar.novacart.entity.Payment;
 import com.shivamsikarwar.novacart.entity.PaymentMethod;
 import com.shivamsikarwar.novacart.entity.PaymentStatus;
+import com.shivamsikarwar.novacart.exception.InvalidPaymentException;
 import com.shivamsikarwar.novacart.exception.ResourceNotFoundException;
 import com.shivamsikarwar.novacart.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,10 +21,6 @@ public class AdminPaymentService {
 
     private final PaymentRepository paymentRepository;
 
-    // =========================
-    // GET PAYMENTS
-    // =========================
-
     @Transactional(readOnly = true)
     public Page<PaymentResponseDto> getPayments(
             PaymentStatus status,
@@ -39,62 +36,60 @@ public class AdminPaymentService {
                 .map(this::toResponseDto);
     }
 
-    // =========================
-    // GET PAYMENT BY ID
-    // =========================
-
     @Transactional(readOnly = true)
-    public PaymentResponseDto getPaymentById(
-            Long id) {
+    public PaymentResponseDto getPaymentById(Long id) {
 
-        Payment payment =
-                paymentRepository
-                        .findById(id)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Payment not found with id: "
-                                                + id
-                                )
-                        );
+        Payment payment = paymentRepository
+                .findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment not found with id: " + id
+                        )
+                );
 
         return toResponseDto(payment);
     }
 
-    // =========================
-    // ENTITY → RESPONSE DTO
-    // =========================
+    @Transactional
+    public PaymentResponseDto updatePaymentStatus(
+            Long id,
+            PaymentStatus newStatus) {
 
-    private PaymentResponseDto toResponseDto(
-            Payment payment) {
+        if (newStatus == null) {
+            throw new InvalidPaymentException("Payment status cannot be null");
+        }
 
-        PaymentResponseDto response =
-                new PaymentResponseDto();
+        Payment payment = paymentRepository
+                .findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment not found with id: " + id
+                        )
+                );
+
+        if (payment.getStatus() == PaymentStatus.SUCCESS
+                || payment.getStatus() == PaymentStatus.CANCELLED) {
+            throw new InvalidPaymentException(
+                    "Cannot change payment status from " + payment.getStatus()
+            );
+        }
+
+        payment.setStatus(newStatus);
+        Payment updated = paymentRepository.save(payment);
+        return toResponseDto(updated);
+    }
+
+    private PaymentResponseDto toResponseDto(Payment payment) {
+
+        PaymentResponseDto response = new PaymentResponseDto();
 
         response.setId(payment.getId());
-
-        response.setOrderId(
-                payment.getOrder().getId()
-        );
-
-        response.setAmount(
-                payment.getAmount()
-        );
-
-        response.setMethod(
-                payment.getMethod()
-        );
-
-        response.setStatus(
-                payment.getStatus()
-        );
-
-        response.setTransactionId(
-                payment.getTransactionId()
-        );
-
-        response.setCreatedAt(
-                payment.getCreatedAt()
-        );
+        response.setOrderId(payment.getOrder().getId());
+        response.setAmount(payment.getAmount());
+        response.setMethod(payment.getMethod());
+        response.setStatus(payment.getStatus());
+        response.setTransactionId(payment.getTransactionId());
+        response.setCreatedAt(payment.getCreatedAt());
 
         return response;
     }

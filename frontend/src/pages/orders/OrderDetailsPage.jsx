@@ -12,29 +12,28 @@ function OrderDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [brokenImages, setBrokenImages] = useState({})
 
   useEffect(() => {
     const loadOrder = async () => {
       try {
-        const orderResponse = await api.get(
-          `/api/orders/${orderId}`
-        )
+        setLoading(true)
+        setError('')
 
+        const orderResponse = await api.get(`/api/orders/${orderId}`)
         setOrder(orderResponse.data)
 
         try {
           const paymentResponse = await api.get(
             `/api/orders/${orderId}/payment`
           )
-
           setPayment(paymentResponse.data)
         } catch {
           setPayment(null)
         }
-      } catch (error) {
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Failed to load order.'
+          err.response?.data?.message || 'Failed to load order.'
         )
       } finally {
         setLoading(false)
@@ -49,15 +48,18 @@ function OrderDetailsPage() {
       setCancelling(true)
       setError('')
 
-      const response = await api.patch(
-        `/api/orders/${orderId}/cancel`
-      )
-
+      const response = await api.patch(`/api/orders/${orderId}/cancel`)
       setOrder(response.data)
-    } catch (error) {
+
+      try {
+        const paymentResponse = await api.get(`/api/orders/${orderId}/payment`)
+        setPayment(paymentResponse.data)
+      } catch {
+        // Keep existing payment object if refresh fails
+      }
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
-          'Failed to cancel order.'
+        err.response?.data?.message || 'Failed to cancel order.'
       )
     } finally {
       setCancelling(false)
@@ -106,16 +108,12 @@ function OrderDetailsPage() {
     switch (String(status || '').toUpperCase()) {
       case 'DELIVERED':
         return 'delivered'
-
       case 'SHIPPED':
         return 'shipped'
-
       case 'CONFIRMED':
         return 'confirmed'
-
       case 'CANCELLED':
         return 'cancelled'
-
       default:
         return 'pending'
     }
@@ -125,19 +123,14 @@ function OrderDetailsPage() {
     switch (String(status || '').toUpperCase()) {
       case 'PENDING':
         return 'Order placed'
-
       case 'CONFIRMED':
         return 'Order confirmed'
-
       case 'SHIPPED':
         return 'Shipped'
-
       case 'DELIVERED':
         return 'Delivered'
-
       case 'CANCELLED':
         return 'Cancelled'
-
       default:
         return status || 'Pending'
     }
@@ -147,16 +140,12 @@ function OrderDetailsPage() {
     switch (String(status || '').toUpperCase()) {
       case 'PENDING':
         return 1
-
       case 'CONFIRMED':
         return 2
-
       case 'SHIPPED':
         return 3
-
       case 'DELIVERED':
         return 4
-
       default:
         return 0
     }
@@ -180,19 +169,16 @@ function OrderDetailsPage() {
       <main className="order-details-page">
         <div className="order-details-container">
           <div className="order-details-error">
-            <div className="order-details-error-icon">
-              !
-            </div>
-
+            <div className="order-details-error-icon">!</div>
             <div>
-              <h2>We couldn't load this order</h2>
+              <h2>We couldn&apos;t load this order</h2>
               <p>{error}</p>
-
               <button
                 type="button"
+                className="back-orders-button"
                 onClick={() => navigate('/orders')}
               >
-                Back to orders
+                ← Back to orders
               </button>
             </div>
           </div>
@@ -208,15 +194,13 @@ function OrderDetailsPage() {
           <div className="order-details-error">
             <div>
               <h2>Order not found</h2>
-              <p>
-                We couldn't find the order you're looking for.
-              </p>
-
+              <p>We couldn&apos;t find the order you&apos;re looking for.</p>
               <button
                 type="button"
+                className="back-orders-button"
                 onClick={() => navigate('/orders')}
               >
-                Back to orders
+                ← Back to orders
               </button>
             </div>
           </div>
@@ -225,75 +209,54 @@ function OrderDetailsPage() {
     )
   }
 
+  const orderItems = Array.isArray(order.items) ? order.items : []
   const statusClass = getStatusClass(order.status)
   const progressStep = getProgressStep(order.status)
-
-  const isCancelled =
-    String(order.status).toUpperCase() === 'CANCELLED'
+  const isCancelled = String(order.status).toUpperCase() === 'CANCELLED'
+  const isPaid = String(payment?.status || '').toUpperCase() === 'SUCCESS'
 
   return (
     <main className="order-details-page">
       <div className="order-details-container">
-
-        {/* =================================================
-            BREADCRUMB
-           ================================================= */}
-
-        <div className="order-breadcrumb">
+        {/* BREADCRUMB */}
+        <nav className="order-breadcrumb" aria-label="Breadcrumb">
           <Link to="/orders">Orders</Link>
           <span>/</span>
           <span>Order #{order.id}</span>
-        </div>
+        </nav>
 
-        {/* =================================================
-            HERO
-           ================================================= */}
-
+        {/* HERO */}
         <section className="order-details-hero">
           <div>
-            <p className="order-details-eyebrow">
-              NOVACART / ORDER
-            </p>
-
+            <p className="order-details-eyebrow">NOVACART / ORDER</p>
             <h1>
               Order #{order.id}<span>.</span>
             </h1>
-
             <p className="order-details-date">
               Placed on {formatDate(order.createdAt)}
             </p>
           </div>
 
-          <div
-            className={`order-main-status ${statusClass}`}
-          >
+          <div className={`order-main-status ${statusClass}`}>
             <span className="order-main-status-dot" />
             {getStatusLabel(order.status)}
           </div>
         </section>
 
         {error && (
-          <div className="order-inline-error">
+          <div className="order-inline-error" role="alert">
             <span>!</span>
             <p>{error}</p>
           </div>
         )}
 
-        {/* =================================================
-            DELIVERY PROGRESS
-           ================================================= */}
-
+        {/* DELIVERY PROGRESS */}
         {!isCancelled ? (
           <section className="order-progress-card">
             <div className="order-progress-header">
               <div>
-                <p className="order-details-eyebrow">
-                  ORDER STATUS
-                </p>
-
-                <h2>
-                  {getStatusLabel(order.status)}
-                </h2>
+                <p className="order-details-eyebrow">ORDER STATUS</p>
+                <h2>{getStatusLabel(order.status)}</h2>
               </div>
 
               <span className="order-progress-date">
@@ -302,52 +265,32 @@ function OrderDetailsPage() {
             </div>
 
             <div className="order-progress">
-
               <div className="order-progress-line">
                 <div
                   className="order-progress-line-active"
                   style={{
-                    width: `${Math.max(
-                      0,
-                      ((progressStep - 1) / 3) * 100
-                    )}%`,
+                    width: `${Math.max(0, ((progressStep - 1) / 3) * 100)}%`,
                   }}
                 />
               </div>
 
               {[
-                {
-                  number: '01',
-                  title: 'Placed',
-                },
-                {
-                  number: '02',
-                  title: 'Confirmed',
-                },
-                {
-                  number: '03',
-                  title: 'Shipped',
-                },
-                {
-                  number: '04',
-                  title: 'Delivered',
-                },
+                { number: '01', title: 'Placed' },
+                { number: '02', title: 'Confirmed' },
+                { number: '03', title: 'Shipped' },
+                { number: '04', title: 'Delivered' },
               ].map((step, index) => {
                 const stepNumber = index + 1
-                const active =
-                  stepNumber <= progressStep
+                const active = stepNumber <= progressStep
 
                 return (
                   <div
-                    className={`order-progress-step ${
-                      active ? 'active' : ''
-                    }`}
+                    className={`order-progress-step ${active ? 'active' : ''}`}
                     key={step.number}
                   >
                     <div className="order-progress-number">
                       {active ? '✓' : step.number}
                     </div>
-
                     <span>{step.title}</span>
                   </div>
                 )
@@ -356,146 +299,115 @@ function OrderDetailsPage() {
           </section>
         ) : (
           <section className="order-cancelled-banner">
-            <div className="order-cancelled-icon">
-              ×
-            </div>
-
+            <div className="order-cancelled-icon">×</div>
             <div>
               <strong>This order was cancelled</strong>
-              <p>
-                This order will not be processed or
-                delivered.
-              </p>
+              <p>This order will not be processed or delivered.</p>
             </div>
           </section>
         )}
 
-        {/* =================================================
-            MAIN GRID
-           ================================================= */}
-
+        {/* MAIN GRID */}
         <div className="order-details-grid">
-
           {/* LEFT */}
           <div className="order-details-main">
-
             {/* ITEMS */}
-
             <section className="order-detail-card">
               <div className="order-card-heading">
                 <div>
-                  <p className="order-details-eyebrow">
-                    ORDER ITEMS
-                  </p>
-
+                  <p className="order-details-eyebrow">ORDER ITEMS</p>
                   <h2>
-                    {order.items.length}{' '}
-                    {order.items.length === 1
-                      ? 'item'
-                      : 'items'}
+                    {orderItems.length}{' '}
+                    {orderItems.length === 1 ? 'item' : 'items'}
                   </h2>
                 </div>
               </div>
 
               <div className="order-items">
-                {order.items.map((item) => (
-                  <article
-                    className="order-item"
-                    key={item.id}
-                  >
-                    <div className="order-item-image">
-                      <span>Nova</span>
-                    </div>
+                {orderItems.map((item) => {
+                  const showImage =
+                    Boolean(item.imageUrl) && !brokenImages[item.id]
 
-                    <div className="order-item-content">
-                      <h3>{item.productName}</h3>
+                  return (
+                    <article className="order-item" key={item.id}>
+                      <div className="order-item-image">
+                        {showImage ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.productName}
+                            onError={() =>
+                              setBrokenImages((prev) => ({
+                                ...prev,
+                                [item.id]: true,
+                              }))
+                            }
+                          />
+                        ) : (
+                          <span>NC</span>
+                        )}
+                      </div>
 
-                      <p>
-                        ₹{formatCurrency(item.price)}{' '}
-                        per item
-                      </p>
+                      <div className="order-item-content">
+                        <h3>{item.productName}</h3>
+                        <p>₹{formatCurrency(item.price)} per item</p>
+                        <span className="order-item-quantity">
+                          Quantity × {item.quantity}
+                        </span>
+                      </div>
 
-                      <span className="order-item-quantity">
-                        Quantity × {item.quantity}
-                      </span>
-                    </div>
-
-                    <strong className="order-item-total">
-                      ₹{formatCurrency(item.subtotal)}
-                    </strong>
-                  </article>
-                ))}
+                      <strong className="order-item-total">
+                        ₹{formatCurrency(item.subtotal)}
+                      </strong>
+                    </article>
+                  )
+                })}
               </div>
             </section>
 
             {/* SHIPPING */}
-
             <section className="order-detail-card">
               <div className="order-card-heading">
                 <div>
-                  <p className="order-details-eyebrow">
-                    DELIVERY
-                  </p>
-
+                  <p className="order-details-eyebrow">DELIVERY</p>
                   <h2>Shipping address</h2>
                 </div>
 
-                <div className="order-card-heading-icon">
-                  ↗
-                </div>
+                <div className="order-card-heading-icon">↗</div>
               </div>
 
               <div className="shipping-address">
-                <strong>
-                  {order.shippingFullName}
-                </strong>
-
+                <strong>{order.shippingFullName}</strong>
                 <p>{order.shippingPhone}</p>
-
                 <p>{order.shippingAddressLine}</p>
-
                 <p>
-                  {order.shippingCity},{' '}
-                  {order.shippingState}
+                  {order.shippingCity}, {order.shippingState}
                 </p>
-
                 <p>
-                  {order.shippingPostalCode},{' '}
-                  {order.shippingCountry}
+                  {order.shippingPostalCode}, {order.shippingCountry}
                 </p>
               </div>
             </section>
 
             {/* PAYMENT */}
-
             <section className="order-detail-card">
               <div className="order-card-heading">
                 <div>
-                  <p className="order-details-eyebrow">
-                    PAYMENT
-                  </p>
-
+                  <p className="order-details-eyebrow">PAYMENT</p>
                   <h2>Payment information</h2>
                 </div>
 
-                <div className="payment-secure-badge">
-                  Secure
-                </div>
+                <div className="payment-secure-badge">Secure</div>
               </div>
 
               {payment ? (
                 <div className="payment-information">
-
                   <div className="payment-row">
                     <span>Payment method</span>
-                    <strong>
-                      {payment.method}
-                    </strong>
+                    <strong>{payment.method}</strong>
                   </div>
 
                   <div className="payment-row">
                     <span>Payment status</span>
-
                     <strong
                       className={`payment-status ${String(
                         payment.status || ''
@@ -506,17 +418,13 @@ function OrderDetailsPage() {
                   </div>
 
                   <div className="payment-row">
-                    <span>Amount paid</span>
-
-                    <strong>
-                      ₹{formatCurrency(payment.amount)}
-                    </strong>
+                    <span>{isPaid ? 'Amount paid' : 'Amount'}</span>
+                    <strong>₹{formatCurrency(payment.amount)}</strong>
                   </div>
 
                   {payment.transactionId && (
                     <div className="payment-row">
                       <span>Transaction ID</span>
-
                       <strong className="transaction-id">
                         {payment.transactionId}
                       </strong>
@@ -526,23 +434,14 @@ function OrderDetailsPage() {
                   {payment.createdAt && (
                     <div className="payment-row">
                       <span>Payment date</span>
-
-                      <strong>
-                        {formatDateTime(
-                          payment.createdAt
-                        )}
-                      </strong>
+                      <strong>{formatDateTime(payment.createdAt)}</strong>
                     </div>
                   )}
-
                 </div>
               ) : (
                 <div className="payment-empty">
                   <span>—</span>
-                  <p>
-                    No payment information is available
-                    for this order.
-                  </p>
+                  <p>No payment information is available for this order.</p>
                 </div>
               )}
             </section>
@@ -550,40 +449,26 @@ function OrderDetailsPage() {
 
           {/* RIGHT */}
           <aside className="order-details-sidebar">
-
             {/* SUMMARY */}
-
             <section className="order-summary-card">
-              <p className="order-details-eyebrow">
-                ORDER SUMMARY
-              </p>
-
+              <p className="order-details-eyebrow">ORDER SUMMARY</p>
               <h2>Your order</h2>
 
               <div className="summary-divider" />
 
               <div className="summary-row">
                 <span>Items</span>
-
-                <strong>
-                  {order.items.length}
-                </strong>
+                <strong>{orderItems.length}</strong>
               </div>
 
               <div className="summary-row">
                 <span>Subtotal</span>
-
-                <strong>
-                  ₹{formatCurrency(order.totalAmount)}
-                </strong>
+                <strong>₹{formatCurrency(order.totalAmount)}</strong>
               </div>
 
               <div className="summary-row">
                 <span>Delivery</span>
-
-                <strong className="free">
-                  FREE
-                </strong>
+                <strong className="free">FREE</strong>
               </div>
 
               <div className="summary-divider" />
@@ -591,43 +476,31 @@ function OrderDetailsPage() {
               <div className="summary-total">
                 <div>
                   <span>Total</span>
-                  <small>
-                    Inclusive of applicable taxes
-                  </small>
+                  <small>Inclusive of applicable taxes</small>
                 </div>
 
-                <strong>
-                  ₹{formatCurrency(order.totalAmount)}
-                </strong>
+                <strong>₹{formatCurrency(order.totalAmount)}</strong>
               </div>
 
               <div className="summary-protection">
                 <span>✓</span>
-
                 <div>
                   <strong>Secure order</strong>
-                  <p>
-                    Your order information is protected.
-                  </p>
+                  <p>Your order information is protected.</p>
                 </div>
               </div>
 
               <div className="summary-protection">
                 <span>✓</span>
-
                 <div>
                   <strong>Easy tracking</strong>
-                  <p>
-                    Follow your order status here.
-                  </p>
+                  <p>Follow your order status here.</p>
                 </div>
               </div>
             </section>
 
             {/* ACTIONS */}
-
             <section className="order-actions-card">
-
               {order.status === 'PENDING' && (
                 <button
                   type="button"
@@ -635,9 +508,7 @@ function OrderDetailsPage() {
                   disabled={cancelling}
                   onClick={cancelOrder}
                 >
-                  {cancelling
-                    ? 'Cancelling order...'
-                    : 'Cancel order'}
+                  {cancelling ? 'Cancelling order...' : 'Cancel order'}
                 </button>
               )}
 
@@ -647,22 +518,16 @@ function OrderDetailsPage() {
                 onClick={() => navigate('/orders')}
               >
                 <span>←</span>
-                Back to orders
+                <span>Back to orders</span>
               </button>
             </section>
           </aside>
         </div>
 
-        {/* =================================================
-            FOOTER CTA
-           ================================================= */}
-
+        {/* FOOTER CTA */}
         <section className="order-details-explore">
           <div>
-            <p className="order-details-eyebrow">
-              KEEP EXPLORING
-            </p>
-
+            <p className="order-details-eyebrow">KEEP EXPLORING</p>
             <h2>
               Find something
               <br />
@@ -670,11 +535,8 @@ function OrderDetailsPage() {
             </h2>
           </div>
 
-          <Link
-            to="/products"
-            className="order-explore-button"
-          >
-            Browse products
+          <Link to="/products" className="order-explore-button">
+            <span>Browse products</span>
             <span>→</span>
           </Link>
         </section>

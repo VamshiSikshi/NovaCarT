@@ -17,10 +17,9 @@ function CartPage() {
       try {
         const response = await api.get('/api/cart')
         setCart(response.data)
-      } catch (error) {
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Unable to load your cart.'
+          err.response?.data?.message || 'Unable to load your cart.'
         )
       } finally {
         setLoading(false)
@@ -39,18 +38,14 @@ function CartPage() {
     setError('')
 
     try {
-      const response = await api.put(
-        `/api/cart/items/${itemId}`,
-        {
-          quantity,
-        }
-      )
+      const response = await api.put(`/api/cart/items/${itemId}`, {
+        quantity,
+      })
 
       setCart(response.data)
-    } catch (error) {
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
-          'Failed to update quantity.'
+        err.response?.data?.message || 'Failed to update quantity.'
       )
     } finally {
       setUpdatingItem(null)
@@ -62,15 +57,12 @@ function CartPage() {
     setError('')
 
     try {
-      const response = await api.delete(
-        `/api/cart/items/${itemId}`
-      )
+      const response = await api.delete(`/api/cart/items/${itemId}`)
 
       setCart(response.data)
-    } catch (error) {
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
-          'Failed to remove item.'
+        err.response?.data?.message || 'Failed to remove item.'
       )
     } finally {
       setRemovingItem(null)
@@ -102,10 +94,7 @@ function CartPage() {
             <h1>Something went wrong</h1>
             <p>{error || 'Cart not found.'}</p>
 
-            <Link
-              to="/products"
-              className="cart-primary-button"
-            >
+            <Link to="/products" className="cart-primary-button">
               Continue shopping
             </Link>
           </div>
@@ -114,40 +103,29 @@ function CartPage() {
     )
   }
 
-  const itemCount = cart.items.reduce(
-    (total, item) => total + item.quantity,
-    0
-  )
-
-  const isEmpty = cart.items.length === 0
+  const items = Array.isArray(cart.items) ? cart.items : []
+  const itemCount = items.reduce((total, item) => total + item.quantity, 0)
+  const isEmpty = items.length === 0
 
   return (
     <main className="cart-page">
       <div className="cart-container">
-
         {/* Header */}
         <header className="cart-page-header">
           <div>
-            <span className="cart-eyebrow">
-              NOVACART / CART
-            </span>
-
+            <span className="cart-eyebrow">NOVACART / CART</span>
             <h1>Your shopping cart.</h1>
 
             {!isEmpty && (
               <p>
-                {itemCount}{' '}
-                {itemCount === 1 ? 'item' : 'items'} ready
-                for checkout.
+                {itemCount} {itemCount === 1 ? 'item' : 'items'} ready for
+                checkout.
               </p>
             )}
           </div>
 
           {!isEmpty && (
-            <Link
-              to="/products"
-              className="cart-continue-link"
-            >
+            <Link to="/products" className="cart-continue-link">
               ← Continue shopping
             </Link>
           )}
@@ -155,12 +133,13 @@ function CartPage() {
 
         {/* Error */}
         {error && (
-          <div className="cart-alert">
+          <div className="cart-alert" role="alert">
             <span>!</span>
             <p>{error}</p>
 
             <button
               type="button"
+              aria-label="Dismiss message"
               onClick={() => setError('')}
             >
               ×
@@ -183,83 +162,57 @@ function CartPage() {
               </svg>
             </div>
 
-            <span className="cart-eyebrow">
-              YOUR CART IS EMPTY
-            </span>
-
+            <span className="cart-eyebrow">YOUR CART IS EMPTY</span>
             <h2>Nothing here yet.</h2>
+            <p>Discover something you love and add it to your cart.</p>
 
-            <p>
-              Discover something you love and add it
-              to your cart.
-            </p>
-
-            <Link
-              to="/products"
-              className="cart-primary-button"
-            >
-              Explore products
+            <Link to="/products" className="cart-primary-button">
+              <span>Explore products</span>
               <span>→</span>
             </Link>
           </section>
         ) : (
           <div className="cart-layout">
-
             {/* Cart Items */}
             <section className="cart-items-section">
               <div className="cart-section-heading">
-                <div>
-                  <span className="cart-section-number">
-                    01
-                  </span>
-
+                <div className="cart-section-title-group">
+                  <span className="cart-section-number">01</span>
                   <h2>Items in your cart</h2>
                 </div>
 
                 <span className="cart-item-count">
-                  {itemCount}{' '}
-                  {itemCount === 1 ? 'item' : 'items'}
+                  {itemCount} {itemCount === 1 ? 'item' : 'items'}
                 </span>
               </div>
 
               <div className="cart-items">
-                {cart.items.map((item) => {
-                  const fallbackImage =
-                    `https://placehold.co/500x500?text=${encodeURIComponent(
-                      item.productName
-                    )}`
+                {items.map((item) => {
+                  const fallbackImage = `https://placehold.co/500x500/eef2ff/4338ca?text=${encodeURIComponent(
+                    item.productName || 'NovaCart'
+                  )}`
 
-                  const imageUrl =
-                    item.imageUrl || fallbackImage
-
-                  const isUpdating =
-                    updatingItem === item.id
-
-                  const isRemoving =
-                    removingItem === item.id
+                  const imageUrl = item.imageUrl || fallbackImage
+                  const isUpdating = updatingItem === item.id
+                  const isRemoving = removingItem === item.id
 
                   return (
                     <article
                       className={`cart-item ${
-                        isRemoving
-                          ? 'cart-item-removing'
-                          : ''
+                        isRemoving ? 'cart-item-removing' : ''
                       }`}
                       key={item.id}
                     >
                       {/* Product Image */}
                       <Link
-                        to={`/products/${
-                          item.productId || ''
-                        }`}
+                        to={`/products/${item.productId || ''}`}
                         className="cart-item-image"
                       >
                         <img
                           src={imageUrl}
                           alt={item.productName}
                           onError={(event) => {
-                            event.currentTarget.src =
-                              fallbackImage
+                            event.currentTarget.src = fallbackImage
                           }}
                         />
                       </Link>
@@ -267,59 +220,40 @@ function CartPage() {
                       {/* Product Information */}
                       <div className="cart-item-info">
                         <Link
-                          to={`/products/${
-                            item.productId || ''
-                          }`}
+                          to={`/products/${item.productId || ''}`}
                           className="cart-item-name"
                         >
                           {item.productName}
                         </Link>
 
                         <span className="cart-item-unit-price">
-                          ₹{formatCurrency(item.price)}{' '}
-                          <span>per item</span>
+                          ₹{formatCurrency(item.price)} <span>per item</span>
                         </span>
 
                         <div className="cart-item-actions">
-
                           {/* Quantity */}
                           <div className="cart-quantity">
                             <button
                               type="button"
                               aria-label="Decrease quantity"
                               disabled={
-                                item.quantity <= 1 ||
-                                isUpdating ||
-                                isRemoving
+                                item.quantity <= 1 || isUpdating || isRemoving
                               }
                               onClick={() =>
-                                updateQuantity(
-                                  item.id,
-                                  item.quantity - 1
-                                )
+                                updateQuantity(item.id, item.quantity - 1)
                               }
                             >
                               −
                             </button>
 
-                            <span>
-                              {isUpdating
-                                ? '...'
-                                : item.quantity}
-                            </span>
+                            <span>{isUpdating ? '…' : item.quantity}</span>
 
                             <button
                               type="button"
                               aria-label="Increase quantity"
-                              disabled={
-                                isUpdating ||
-                                isRemoving
-                              }
+                              disabled={isUpdating || isRemoving}
                               onClick={() =>
-                                updateQuantity(
-                                  item.id,
-                                  item.quantity + 1
-                                )
+                                updateQuantity(item.id, item.quantity + 1)
                               }
                             >
                               +
@@ -329,17 +263,10 @@ function CartPage() {
                           <button
                             type="button"
                             className="cart-remove-button"
-                            disabled={
-                              isUpdating ||
-                              isRemoving
-                            }
-                            onClick={() =>
-                              removeItem(item.id)
-                            }
+                            disabled={isUpdating || isRemoving}
+                            onClick={() => removeItem(item.id)}
                           >
-                            {isRemoving
-                              ? 'Removing...'
-                              : 'Remove'}
+                            {isRemoving ? 'Removing...' : 'Remove'}
                           </button>
                         </div>
                       </div>
@@ -347,10 +274,7 @@ function CartPage() {
                       {/* Item Total */}
                       <div className="cart-item-total">
                         <span>Total</span>
-
-                        <strong>
-                          ₹{formatCurrency(item.subtotal)}
-                        </strong>
+                        <strong>₹{formatCurrency(item.subtotal)}</strong>
                       </div>
                     </article>
                   )
@@ -358,10 +282,7 @@ function CartPage() {
               </div>
 
               {/* Continue Shopping */}
-              <Link
-                to="/products"
-                className="cart-back-shopping"
-              >
+              <Link to="/products" className="cart-back-shopping">
                 <span>←</span>
                 Continue shopping
               </Link>
@@ -369,32 +290,20 @@ function CartPage() {
 
             {/* Order Summary */}
             <aside className="cart-summary">
-
               <div className="cart-summary-top">
-                <span className="cart-section-number">
-                  02
-                </span>
-
+                <span className="cart-section-number">02</span>
                 <h2>Order summary</h2>
               </div>
 
               <div className="cart-summary-lines">
                 <div>
-                  <span>
-                    Subtotal
-                  </span>
-
-                  <strong>
-                    ₹{formatCurrency(cart.total)}
-                  </strong>
+                  <span>Subtotal</span>
+                  <strong>₹{formatCurrency(cart.total)}</strong>
                 </div>
 
                 <div>
                   <span>Shipping</span>
-
-                  <strong className="cart-free">
-                    FREE
-                  </strong>
+                  <strong className="cart-free">FREE</strong>
                 </div>
               </div>
 
@@ -406,9 +315,7 @@ function CartPage() {
                   <small>Inclusive of applicable taxes</small>
                 </div>
 
-                <strong>
-                  ₹{formatCurrency(cart.total)}
-                </strong>
+                <strong>₹{formatCurrency(cart.total)}</strong>
               </div>
 
               <button
@@ -422,41 +329,26 @@ function CartPage() {
 
               <div className="cart-trust-list">
                 <div className="cart-trust-item">
-                  <span className="cart-trust-icon">
-                    ✓
-                  </span>
-
+                  <span className="cart-trust-icon">✓</span>
                   <div>
                     <strong>Secure checkout</strong>
-                    <small>
-                      Your payment information is protected.
-                    </small>
+                    <small>Your payment information is protected.</small>
                   </div>
                 </div>
 
                 <div className="cart-trust-item">
-                  <span className="cart-trust-icon">
-                    ↻
-                  </span>
-
+                  <span className="cart-trust-icon">↻</span>
                   <div>
                     <strong>Easy ordering</strong>
-                    <small>
-                      Simple and transparent shopping.
-                    </small>
+                    <small>Simple and transparent shopping.</small>
                   </div>
                 </div>
 
                 <div className="cart-trust-item">
-                  <span className="cart-trust-icon">
-                    ◇
-                  </span>
-
+                  <span className="cart-trust-icon">◇</span>
                   <div>
                     <strong>Quality products</strong>
-                    <small>
-                      Carefully selected for NovaCart.
-                    </small>
+                    <small>Carefully selected for NovaCart.</small>
                   </div>
                 </div>
               </div>

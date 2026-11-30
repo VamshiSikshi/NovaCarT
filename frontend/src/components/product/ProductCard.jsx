@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import '../../styles/product-card.css'
 
 function ProductCard({ product }) {
   const originalPrice = Number(product.originalPrice)
@@ -13,8 +14,8 @@ function ProductCard({ product }) {
     ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : 0
 
-  const fallbackImage = `https://placehold.co/600x600?text=${encodeURIComponent(
-    product.name
+  const fallbackImage = `https://placehold.co/600x600/f4f4f6/3f3f46?text=${encodeURIComponent(
+    product.name || 'NovaCart'
   )}`
 
   return (
@@ -33,6 +34,7 @@ function ProductCard({ product }) {
           <img
             src={product.imageUrl || fallbackImage}
             alt={product.name}
+            loading="lazy"
             onError={(event) => {
               event.currentTarget.src = fallbackImage
             }}
@@ -42,7 +44,7 @@ function ProductCard({ product }) {
 
       <div className="product-card-content">
         <span className="product-category">
-          {product.categoryName}
+          {product.categoryName || 'Featured'}
         </span>
 
         <Link

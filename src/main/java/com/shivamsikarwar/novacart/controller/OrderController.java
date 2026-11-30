@@ -78,7 +78,7 @@ public class OrderController {
     @PatchMapping("/{orderId}/status")
     public ResponseEntity<OrderResponseDto> updateOrderStatus(
             @PathVariable Long orderId,
-            @RequestBody OrderStatusUpdateRequestDto request) {
+            @Valid @RequestBody OrderStatusUpdateRequestDto request) {
 
         OrderResponseDto response =
                 orderService.updateOrderStatus(

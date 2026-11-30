@@ -48,10 +48,9 @@ function SettingsPage() {
       })
 
       setSuccess('Password changed successfully.')
-    } catch (error) {
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
-          'Failed to change password.'
+        err.response?.data?.message || 'Failed to change password.'
       )
     } finally {
       setSaving(false)
@@ -61,99 +60,77 @@ function SettingsPage() {
   return (
     <main className="settings-page">
       <div className="settings-container">
-
-        <div className="settings-heading">
-          <p className="settings-eyebrow">
-            ACCOUNT
-          </p>
-
+        <header className="settings-heading">
+          <p className="settings-eyebrow">NOVACART / ACCOUNT</p>
           <h1>
-            Settings
+            Settings<span>.</span>
           </h1>
-
           <p>
-            Manage your account security and preferences.
+            Manage your account security and keep your credentials up to date.
           </p>
-        </div>
+        </header>
 
         {error && (
-          <div
-            className="settings-error"
-            role="alert"
-          >
-            {error}
+          <div className="settings-error" role="alert">
+            <span>!</span>
+            <p>{error}</p>
           </div>
         )}
 
         {success && (
-          <div
-            className="settings-success"
-            role="status"
-          >
-            {success}
+          <div className="settings-success" role="status">
+            <span>✓</span>
+            <p>{success}</p>
           </div>
         )}
 
         <section className="settings-section">
-
           <div className="settings-section-header">
-            <h2>
-              Change Password
-            </h2>
-
-            <p>
-              Update your password to keep your account secure.
-            </p>
+            <div className="settings-section-badge">01</div>
+            <div>
+              <h2>Change Password</h2>
+              <p>Update your password to keep your account secure.</p>
+            </div>
           </div>
 
-          <form
-            className="settings-form"
-            onSubmit={handleSubmit}
-          >
-
+          <form className="settings-form" onSubmit={handleSubmit}>
             <div className="settings-field">
-              <label htmlFor="currentPassword">
-                Current password
-              </label>
-
+              <label htmlFor="currentPassword">Current password</label>
               <input
                 id="currentPassword"
                 name="currentPassword"
                 type="password"
                 value={form.currentPassword}
                 onChange={handleChange}
+                placeholder="Enter current password"
                 disabled={saving}
                 required
               />
             </div>
 
             <div className="settings-field">
-              <label htmlFor="newPassword">
-                New password
-              </label>
-
+              <label htmlFor="newPassword">New password</label>
               <input
                 id="newPassword"
                 name="newPassword"
                 type="password"
                 value={form.newPassword}
                 onChange={handleChange}
+                placeholder="Enter new password"
                 disabled={saving}
                 required
               />
             </div>
 
             <div className="settings-field">
-              <label htmlFor="confirmPassword">
-                Confirm new password
-              </label>
-
+              <label htmlFor="confirmPassword">Confirm new password</label>
               <input
                 id="confirmPassword"
                 name="confirmPassword"
                 type="password"
                 value={form.confirmPassword}
                 onChange={handleChange}
+                placeholder="Re-enter new password"
                 disabled={saving}
                 required
               />
@@ -165,14 +142,12 @@ function SettingsPage() {
                 className="settings-save-button"
                 disabled={saving}
               >
-                {saving ? 'Changing...' : 'Change password'}
+                <span>{saving ? 'Changing...' : 'Change password'}</span>
+                <span>→</span>
               </button>
             </div>
-
           </form>
-
         </section>
-
       </div>
     </main>
   )

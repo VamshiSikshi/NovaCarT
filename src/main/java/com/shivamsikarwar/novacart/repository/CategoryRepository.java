@@ -3,6 +3,26 @@ package com.shivamsikarwar.novacart.repository;
 import com.shivamsikarwar.novacart.entity.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface CategoryRepository extends JpaRepository<Category, Long>{
+import java.util.List;
+import java.util.Optional;
 
+public interface CategoryRepository extends JpaRepository<Category, Long> {
+
+    Optional<Category> findBySlug(String slug);
+
+    Optional<Category> findByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsBySlug(String slug);
+
+    List<Category> findAllByParentIsNull();
+
+    List<Category> findAllByParentId(Long parentId);
+
+    List<Category> findAllByParentIdAndIsActiveTrue(Long parentId);
+
+    List<Category> findAllByIsActiveTrue();
+
+    boolean existsByParentId(Long parentId);
 }

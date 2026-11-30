@@ -1,15 +1,25 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import api from '../api/axios'
 
-const AuthContext = createContext(null)
+export const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(
-    () => localStorage.getItem('token')
-  )
-
+  const [token, setToken] = useState(() => localStorage.getItem('token'))
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setToken(null)
+      setUser(null)
+      setLoading(false)
+    }
+
+    window.addEventListener('novacart:unauthorized', handleUnauthorized)
+    return () => {
+      window.removeEventListener('novacart:unauthorized', handleUnauthorized)
+    }
+  }, [])
 
   useEffect(() => {
     const loadUser = async () => {
@@ -19,10 +29,11 @@ export function AuthProvider({ children }) {
         return
       }
 
+      setLoading(true)
       try {
         const response = await api.get('/api/users/me')
         setUser(response.data)
-      } catch (error) {
+      } catch {
         setToken(null)
         setUser(null)
       } finally {
@@ -42,15 +53,17 @@ export function AuthProvider({ children }) {
   }, [token])
 
   const login = async (identifier, password) => {
-    const response = await api.post('/api/auth/login', {
-      identifier,
-      password,
-    })
+    const response = await api.post('/api/auth/login', { identifier, password })
+    const receivedToken =
+      typeof response.data === 'string'
+        ? response.data
+        : response.data?.token || response.data?.accessToken
 
-    const receivedToken = response.data
+    if (!receivedToken) {
+      throw new Error('Authentication token was not returned by server.')
+    }
 
     setToken(receivedToken)
-
     return receivedToken
   }
 
@@ -59,15 +72,13 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  const isAuthenticated = Boolean(token)
-
   return (
     <AuthContext.Provider
       value={{
         token,
         user,
         loading,
-        isAuthenticated,
+        isAuthenticated: Boolean(token),
         login,
         logout,
       }}
@@ -75,14 +86,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error('useAuth must be used inside AuthProvider')
-  }
-
-  return context
 }

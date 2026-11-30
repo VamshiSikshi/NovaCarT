@@ -9,20 +9,13 @@ function CheckoutPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const [showAddressForm, setShowAddressForm] =
-    useState(false)
-  const [selectedAddressId, setSelectedAddressId] =
-    useState(null)
-
-  const [placingOrder, setPlacingOrder] =
-    useState(false)
-
-  const [paymentMethod, setPaymentMethod] =
-    useState('COD')
-
+  const [showAddressForm, setShowAddressForm] = useState(false)
+  const [selectedAddressId, setSelectedAddressId] = useState(null)
+  const [placingOrder, setPlacingOrder] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('COD')
   const [payment, setPayment] = useState(null)
-  const [processingPayment, setProcessingPayment] =
-    useState(false)
+  const [processingPayment, setProcessingPayment] = useState(false)
+  const [brokenImages, setBrokenImages] = useState({})
 
   const navigate = useNavigate()
 
@@ -40,24 +33,23 @@ function CheckoutPage() {
   useEffect(() => {
     const loadCheckoutData = async () => {
       try {
-        const [cartResponse, addressResponse] =
-          await Promise.all([
-            api.get('/api/cart'),
-            api.get('/api/addresses'),
-          ])
+        const [cartResponse, addressResponse] = await Promise.all([
+          api.get('/api/cart'),
+          api.get('/api/addresses'),
+        ])
 
         setCart(cartResponse.data)
-        setAddresses(addressResponse.data)
+        const addressList = Array.isArray(addressResponse.data)
+          ? addressResponse.data
+          : []
+        setAddresses(addressList)
 
-        if (addressResponse.data.length > 0) {
-          setSelectedAddressId(
-            addressResponse.data[0].id
-          )
+        if (addressList.length > 0) {
+          setSelectedAddressId(addressList[0].id)
         }
-      } catch (error) {
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Failed to load checkout data.'
+          err.response?.data?.message || 'Failed to load checkout data.'
         )
       } finally {
         setLoading(false)
@@ -69,7 +61,6 @@ function CheckoutPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target
-
     setForm((previousForm) => ({
       ...previousForm,
       [name]: value,
@@ -80,18 +71,9 @@ function CheckoutPage() {
     event.preventDefault()
 
     try {
-      const response = await api.post(
-        '/api/addresses',
-        form
-      )
-
-      setAddresses((previousAddresses) => [
-        ...previousAddresses,
-        response.data,
-      ])
-
+      const response = await api.post('/api/addresses', form)
+      setAddresses((previousAddresses) => [...previousAddresses, response.data])
       setSelectedAddressId(response.data.id)
-
       setForm({
         fullName: '',
         phone: '',
@@ -102,22 +84,22 @@ function CheckoutPage() {
         country: 'India',
         type: 'HOME',
       })
-
       setShowAddressForm(false)
       setError('')
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          'Failed to create address.'
-      )
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create address.')
     }
   }
 
   const placeOrder = async () => {
     if (!selectedAddressId) {
-      setError(
-        'Please select a shipping address.'
-      )
+      setError('Please select a shipping address.')
+      return
+    }
+
+    const cartItems = cart?.items || []
+    if (cartItems.length === 0) {
+      setError('Your cart is empty.')
       return
     }
 
@@ -125,32 +107,23 @@ function CheckoutPage() {
       setPlacingOrder(true)
       setError('')
 
-      const orderResponse = await api.post(
-        '/api/orders',
-        {
+      const orderResponse = await api.post('/api/orders', {
           addressId: selectedAddressId,
-          items: cart.items.map((item) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-        }
-      )
+          paymentMethod,
+          items: cartItems.map((item) => ({
+              productId: item.productId,
+                quantity: item.quantity,
+                })),
+            })
+        const order = orderResponse.data
 
-      const order = orderResponse.data
+        const paymentResponse = await api.get(
+              `/api/orders/${order.id}/payment`
+        )
 
-      const paymentResponse = await api.post(
-        `/api/orders/${order.id}/payment`,
-        {
-          method: paymentMethod,
-        }
-      )
-
-      setPayment(paymentResponse.data)
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          'Failed to place order.'
-      )
+        setPayment(paymentResponse.data)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to place order.')
     } finally {
       setPlacingOrder(false)
     }
@@ -167,9 +140,7 @@ function CheckoutPage() {
 
       const response = await api.patch(
         `/api/orders/${payment.orderId}/payment`,
-        {
-          status,
-        }
+        { status }
       )
 
       if (response.data.status === 'SUCCESS') {
@@ -177,11 +148,8 @@ function CheckoutPage() {
       } else {
         setPayment(response.data)
       }
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          'Failed to process payment.'
-      )
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to process payment.')
     } finally {
       setProcessingPayment(false)
     }
@@ -209,15 +177,14 @@ function CheckoutPage() {
         <div className="checkout-container">
           <div className="checkout-error-state">
             <h1>Checkout unavailable</h1>
-            <p>
-              {error || 'Cart not found.'}
-            </p>
-
+            <p>{error || 'Cart not found.'}</p>
             <button
               type="button"
+              className="checkout-primary-button"
               onClick={() => navigate('/cart')}
             >
-              Return to cart
+              <span>Return to cart</span>
+              <span>→</span>
             </button>
           </div>
         </div>
@@ -225,22 +192,24 @@ function CheckoutPage() {
     )
   }
 
-  if (cart.items.length === 0) {
+  const cartItems = cart.items || []
+
+  if (cartItems.length === 0 && !payment) {
     return (
       <main className="checkout-page">
         <div className="checkout-container">
           <div className="checkout-error-state">
             <h1>Your cart is empty</h1>
             <p>
-              Add something to your cart before
-              continuing to checkout.
+              Add something to your cart before continuing to checkout.
             </p>
-
             <button
               type="button"
+              className="checkout-primary-button"
               onClick={() => navigate('/products')}
             >
-              Browse products
+              <span>Browse products</span>
+              <span>→</span>
             </button>
           </div>
         </div>
@@ -251,19 +220,14 @@ function CheckoutPage() {
   return (
     <main className="checkout-page">
       <div className="checkout-container">
-
-        {/* HEADER */}
         <header className="checkout-header">
           <div>
-            <span className="checkout-eyebrow">
-              NOVACART / CHECKOUT
-            </span>
-
-            <h1>Complete your order.</h1>
-
+            <span className="checkout-eyebrow">NOVACART / CHECKOUT</span>
+            <h1>
+              Complete your order<span>.</span>
+            </h1>
             <p>
-              Review your details and choose how
-              you'd like to pay.
+              Review your delivery address, payment method, and order summary.
             </p>
           </div>
 
@@ -276,14 +240,13 @@ function CheckoutPage() {
           </button>
         </header>
 
-        {/* ERROR */}
         {error && (
-          <div className="checkout-alert">
-            <span>!</span>
+          <div className="checkout-alert" role="alert">
+            <span className="checkout-alert-badge">!</span>
             <p>{error}</p>
-
             <button
               type="button"
+              aria-label="Dismiss alert"
               onClick={() => setError('')}
             >
               ×
@@ -291,46 +254,34 @@ function CheckoutPage() {
           </div>
         )}
 
-        {/* PAYMENT RESULT */}
         {payment ? (
           <section className="payment-panel">
-
             <div className="payment-panel-header">
-              <span className="checkout-eyebrow">
-                PAYMENT
-              </span>
-
+              <span className="checkout-eyebrow">PAYMENT SETTLEMENT</span>
               <h2>Review your payment</h2>
-
               <p>
-                Your order has been created. Complete
-                the payment to finish your purchase.
+                Your order has been created. Complete the payment to finalize
+                your purchase.
               </p>
             </div>
 
             <div className="payment-info-grid">
-              <div>
-                <span>Order</span>
-                <strong>
-                  #{payment.orderId}
-                </strong>
+              <div className="payment-info-tile">
+                <span>Order ID</span>
+                <strong>#{payment.orderId}</strong>
               </div>
 
-              <div>
-                <span>Amount</span>
-                <strong>
-                  ₹{formatCurrency(payment.amount)}
-                </strong>
+              <div className="payment-info-tile">
+                <span>Amount Payable</span>
+                <strong>₹{formatCurrency(payment.amount)}</strong>
               </div>
 
-              <div>
+              <div className="payment-info-tile">
                 <span>Method</span>
-                <strong>
-                  {payment.method}
-                </strong>
+                <strong>{payment.method}</strong>
               </div>
 
-              <div>
+              <div className="payment-info-tile">
                 <span>Status</span>
                 <strong
                   className={`payment-status ${String(
@@ -342,170 +293,114 @@ function CheckoutPage() {
               </div>
             </div>
 
-            {payment.status === 'PENDING' && (
+            {(payment.status === 'PENDING' || payment.status === 'FAILED') && (
               <div className="payment-actions">
-
                 <button
                   type="button"
                   className="checkout-primary-button"
                   disabled={processingPayment}
-                  onClick={() =>
-                    processPayment('SUCCESS')
-                  }
+                  onClick={() => processPayment('SUCCESS')}
                 >
                   <span>
                     {processingPayment
                       ? 'Processing...'
-                      : `Pay ₹${formatCurrency(
-                          payment.amount
-                        )}`}
+                      : `Pay ₹${formatCurrency(payment.amount)}`}
                   </span>
-
                   <span>→</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="payment-failed-button"
-                  disabled={processingPayment}
-                  onClick={() =>
-                    processPayment('FAILED')
-                  }
-                >
-                  Simulate failed payment
-                </button>
+                {payment.status === 'PENDING' && (
+                  <button
+                    type="button"
+                    className="payment-failed-button"
+                    disabled={processingPayment}
+                    onClick={() => processPayment('FAILED')}
+                  >
+                    Simulate failed payment
+                  </button>
+                )}
               </div>
             )}
 
             {payment.status === 'SUCCESS' && (
               <div className="payment-success">
-                <span>✓</span>
-
+                <span className="payment-status-icon">✓</span>
                 <div>
-                  <strong>
-                    Payment successful
-                  </strong>
-
-                  <p>
-                    Transaction ID:{' '}
-                    {payment.transactionId}
-                  </p>
+                  <strong>Payment successful</strong>
+                  <p>Transaction ID: {payment.transactionId}</p>
                 </div>
               </div>
             )}
 
             {payment.status === 'FAILED' && (
               <div className="payment-failed">
-                <strong>
-                  Payment failed
-                </strong>
-
-                <p>
-                  Please try again with the
-                  selected payment method.
-                </p>
+                <strong>Payment failed</strong>
+                <p>Please retry payment or switch your payment method.</p>
               </div>
             )}
           </section>
         ) : (
           <div className="checkout-layout">
-
-            {/* LEFT */}
             <div className="checkout-main">
-
-              {/* ADDRESS */}
               <section className="checkout-section">
                 <div className="checkout-section-heading">
-                  <div className="checkout-step">
-                    01
-                  </div>
-
+                  <div className="checkout-step">01</div>
                   <div>
-                    <h2>
-                      Shipping address
-                    </h2>
-
-                    <p>
-                      Where should we deliver your
-                      order?
-                    </p>
+                    <h2>Shipping address</h2>
+                    <p>Where should we deliver your order?</p>
                   </div>
                 </div>
 
                 {addresses.length > 0 ? (
                   <div className="address-grid">
-                    {addresses.map((address) => (
-                      <label
-                        key={address.id}
-                        className={`address-card ${
-                          selectedAddressId ===
-                          address.id
-                            ? 'selected'
-                            : ''
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="shippingAddress"
-                          checked={
-                            selectedAddressId ===
-                            address.id
-                          }
-                          onChange={() =>
-                            setSelectedAddressId(
-                              address.id
-                            )
-                          }
-                        />
+                    {addresses.map((address) => {
+                      const isSelected = selectedAddressId === address.id
+                      return (
+                        <label
+                          key={address.id}
+                          className={`address-card ${
+                            isSelected ? 'selected' : ''
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="shippingAddress"
+                            checked={isSelected}
+                            onChange={() => setSelectedAddressId(address.id)}
+                          />
 
-                        <div className="address-radio">
-                          <span />
-                        </div>
-
-                        <div className="address-content">
-                          <div className="address-title">
-                            <strong>
-                              {address.fullName}
-                            </strong>
-
-                            <span>
-                              {address.type}
-                            </span>
+                          <div className="address-radio">
+                            <span />
                           </div>
 
-                          <p>
-                            {address.addressLine}
-                          </p>
+                          <div className="address-content">
+                            <div className="address-title">
+                              <strong>{address.fullName}</strong>
+                              <span className="address-type-pill">
+                                {address.type}
+                              </span>
+                            </div>
 
-                          <p>
-                            {address.city},{' '}
-                            {address.state}{' '}
-                            {address.postalCode}
-                          </p>
-
-                          <p>
-                            {address.country}
-                          </p>
-
-                          <span className="address-phone">
-                            {address.phone}
-                          </span>
-                        </div>
-                      </label>
-                    ))}
+                            <p>{address.addressLine}</p>
+                            <p>
+                              {address.city}, {address.state}{' '}
+                              {address.postalCode}
+                            </p>
+                            <p>{address.country}</p>
+                            <span className="address-phone">
+                              {address.phone}
+                            </span>
+                          </div>
+                        </label>
+                      )
+                    })}
                   </div>
                 ) : (
                   <div className="no-address">
-                    <span>+</span>
-
+                    <span className="no-address-icon">+</span>
                     <div>
-                      <strong>
-                        No saved address
-                      </strong>
-
-                      <p>
-                        Add an address to continue.
-                      </p>
+                      <strong>No saved address</strong>
+                      <p>Add a delivery address to continue.</p>
                     </div>
                   </div>
                 )}
@@ -513,36 +408,19 @@ function CheckoutPage() {
                 <button
                   type="button"
                   className="add-address-button"
-                  onClick={() =>
-                    setShowAddressForm(
-                      !showAddressForm
-                    )
-                  }
+                  onClick={() => setShowAddressForm(!showAddressForm)}
                 >
-                  <span>
-                    {showAddressForm
-                      ? '−'
-                      : '+'}
-                  </span>
-
-                  {showAddressForm
-                    ? 'Cancel'
-                    : 'Add a new address'}
+                  <span>{showAddressForm ? '−' : '+'}</span>
+                  {showAddressForm ? 'Cancel' : 'Add a new address'}
                 </button>
 
                 {showAddressForm && (
-                  <form
-                    className="address-form"
-                    onSubmit={createAddress}
-                  >
+                  <form className="address-form" onSubmit={createAddress}>
                     <div className="form-grid">
-
                       <div className="form-field">
-                        <label>
-                          Full name
-                        </label>
-
+                        <label htmlFor="addr-fullName">Full name</label>
                         <input
+                          id="addr-fullName"
                           name="fullName"
                           value={form.fullName}
                           onChange={handleChange}
@@ -552,11 +430,9 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          Phone
-                        </label>
-
+                        <label htmlFor="addr-phone">Phone</label>
                         <input
+                          id="addr-phone"
                           name="phone"
                           value={form.phone}
                           onChange={handleChange}
@@ -566,11 +442,9 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field full">
-                        <label>
-                          Address
-                        </label>
-
+                        <label htmlFor="addr-addressLine">Address</label>
                         <input
+                          id="addr-addressLine"
                           name="addressLine"
                           value={form.addressLine}
                           onChange={handleChange}
@@ -580,11 +454,9 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          City
-                        </label>
-
+                        <label htmlFor="addr-city">City</label>
                         <input
+                          id="addr-city"
                           name="city"
                           value={form.city}
                           onChange={handleChange}
@@ -594,11 +466,9 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          State
-                        </label>
-
+                        <label htmlFor="addr-state">State</label>
                         <input
+                          id="addr-state"
                           name="state"
                           value={form.state}
                           onChange={handleChange}
@@ -608,11 +478,9 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          Postal code
-                        </label>
-
+                        <label htmlFor="addr-postalCode">Postal code</label>
                         <input
+                          id="addr-postalCode"
                           name="postalCode"
                           value={form.postalCode}
                           onChange={handleChange}
@@ -622,35 +490,23 @@ function CheckoutPage() {
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          Address type
-                        </label>
-
+                        <label htmlFor="addr-type">Address type</label>
                         <select
+                          id="addr-type"
                           name="type"
                           value={form.type}
                           onChange={handleChange}
                         >
-                          <option value="HOME">
-                            Home
-                          </option>
-
-                          <option value="WORK">
-                            Work
-                          </option>
-
-                          <option value="OTHER">
-                            Other
-                          </option>
+                          <option value="HOME">Home</option>
+                          <option value="WORK">Work</option>
+                          <option value="OTHER">Other</option>
                         </select>
                       </div>
 
                       <div className="form-field">
-                        <label>
-                          Country
-                        </label>
-
+                        <label htmlFor="addr-country">Country</label>
                         <input
+                          id="addr-country"
                           name="country"
                           value={form.country}
                           onChange={handleChange}
@@ -659,210 +515,122 @@ function CheckoutPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="submit"
-                      className="save-address-button"
-                    >
+                    <button type="submit" className="save-address-button">
                       Save address
                     </button>
                   </form>
                 )}
               </section>
 
-              {/* PAYMENT */}
               <section className="checkout-section">
                 <div className="checkout-section-heading">
-                  <div className="checkout-step">
-                    02
-                  </div>
-
+                  <div className="checkout-step">02</div>
                   <div>
-                    <h2>
-                      Payment method
-                    </h2>
-
-                    <p>
-                      Choose your preferred payment
-                      method.
-                    </p>
+                    <h2>Payment method</h2>
+                    <p>Choose how you would like to pay for your order.</p>
                   </div>
                 </div>
 
                 <div className="payment-methods">
-
                   <label
                     className={`payment-method ${
-                      paymentMethod === 'COD'
-                        ? 'selected'
-                        : ''
+                      paymentMethod === 'COD' ? 'selected' : ''
                     }`}
                   >
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="COD"
-                      checked={
-                        paymentMethod === 'COD'
-                      }
-                      onChange={(event) =>
-                        setPaymentMethod(
-                          event.target.value
-                        )
-                      }
+                      checked={paymentMethod === 'COD'}
+                      onChange={(event) => setPaymentMethod(event.target.value)}
                     />
-
-                    <span className="payment-method-icon">
-                      ₹
-                    </span>
-
+                    <span className="payment-method-icon">₹</span>
                     <span className="payment-method-content">
-                      <strong>
-                        Cash on Delivery
-                      </strong>
-
-                      <small>
-                        Pay when your order arrives
-                      </small>
+                      <strong>Cash on Delivery</strong>
+                      <small>Pay upon doorstep delivery</small>
                     </span>
-
                     <span className="payment-radio" />
                   </label>
 
                   <label
                     className={`payment-method ${
-                      paymentMethod === 'UPI'
-                        ? 'selected'
-                        : ''
+                      paymentMethod === 'UPI' ? 'selected' : ''
                     }`}
                   >
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="UPI"
-                      checked={
-                        paymentMethod === 'UPI'
-                      }
-                      onChange={(event) =>
-                        setPaymentMethod(
-                          event.target.value
-                        )
-                      }
+                      checked={paymentMethod === 'UPI'}
+                      onChange={(event) => setPaymentMethod(event.target.value)}
                     />
-
-                    <span className="payment-method-icon">
-                      U
-                    </span>
-
+                    <span className="payment-method-icon">UPI</span>
                     <span className="payment-method-content">
-                      <strong>
-                        UPI
-                      </strong>
-
-                      <small>
-                        Pay securely using UPI
-                      </small>
+                      <strong>UPI Instant</strong>
+                      <small>Fast, zero-fee digital payment</small>
                     </span>
-
                     <span className="payment-radio" />
                   </label>
 
                   <label
                     className={`payment-method ${
-                      paymentMethod === 'CARD'
-                        ? 'selected'
-                        : ''
+                      paymentMethod === 'CARD' ? 'selected' : ''
                     }`}
                   >
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="CARD"
-                      checked={
-                        paymentMethod === 'CARD'
-                      }
-                      onChange={(event) =>
-                        setPaymentMethod(
-                          event.target.value
-                        )
-                      }
+                      checked={paymentMethod === 'CARD'}
+                      onChange={(event) => setPaymentMethod(event.target.value)}
                     />
-
-                    <span className="payment-method-icon">
-                      ▣
-                    </span>
-
+                    <span className="payment-method-icon">CRD</span>
                     <span className="payment-method-content">
-                      <strong>
-                        Credit / Debit Card
-                      </strong>
-
-                      <small>
-                        Visa, Mastercard and more
-                      </small>
+                      <strong>Credit / Debit Card</strong>
+                      <small>Visa, Mastercard &amp; RuPay</small>
                     </span>
-
                     <span className="payment-radio" />
                   </label>
-
                 </div>
               </section>
             </div>
 
-            {/* RIGHT SUMMARY */}
             <aside className="checkout-summary">
-
               <div className="summary-heading">
-                <span className="checkout-eyebrow">
-                  YOUR ORDER
-                </span>
-
-                <h2>
-                  Order summary
-                </h2>
+                <span className="checkout-eyebrow">YOUR ORDER</span>
+                <h2>Order summary</h2>
               </div>
 
               <div className="summary-products">
-                {cart.items.map((item) => (
-                  <div
-                    className="summary-product"
-                    key={item.id}
-                  >
+                {cartItems.map((item) => (
+                  <div className="summary-product" key={item.id}>
                     <div className="summary-product-image">
-                      {item.imageUrl ? (
+                      {item.imageUrl && !brokenImages[item.id] ? (
                         <img
                           src={item.imageUrl}
                           alt={item.productName}
+                          onError={() =>
+                            setBrokenImages((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
                         />
                       ) : (
-                        <span>
-                          Nova
-                        </span>
+                        <span>NC</span>
                       )}
-
-                      <small>
-                        {item.quantity}
-                      </small>
+                      <small>{item.quantity}</small>
                     </div>
 
                     <div className="summary-product-info">
-                      <strong>
-                        {item.productName}
-                      </strong>
-
+                      <strong>{item.productName}</strong>
                       <span>
-                        ₹
-                        {formatCurrency(
-                          item.price
-                        )}{' '}
-                        × {item.quantity}
+                        ₹{formatCurrency(item.price)} × {item.quantity}
                       </span>
                     </div>
 
-                    <strong>
-                      ₹
-                      {formatCurrency(
-                        item.subtotal
-                      )}
+                    <strong className="summary-subtotal">
+                      ₹{formatCurrency(item.subtotal)}
                     </strong>
                   </div>
                 ))}
@@ -873,50 +641,28 @@ function CheckoutPage() {
               <div className="summary-lines">
                 <div>
                   <span>Subtotal</span>
-
-                  <strong>
-                    ₹
-                    {formatCurrency(
-                      cart.total
-                    )}
-                  </strong>
+                  <strong>₹{formatCurrency(cart.total)}</strong>
                 </div>
 
                 <div>
                   <span>Delivery</span>
-
-                  <strong className="free">
-                    FREE
-                  </strong>
+                  <strong className="free">FREE</strong>
                 </div>
               </div>
 
               <div className="summary-total">
                 <div>
-                  <strong>
-                    Total
-                  </strong>
-
-                  <small>
-                    Inclusive of applicable taxes
-                  </small>
+                  <strong>Total</strong>
+                  <small>Inclusive of applicable taxes</small>
                 </div>
 
-                <strong>
-                  ₹
-                  {formatCurrency(
-                    cart.total
-                  )}
-                </strong>
+                <strong>₹{formatCurrency(cart.total)}</strong>
               </div>
 
               <button
                 type="button"
                 className="checkout-primary-button"
-                disabled={
-                  !selectedAddressId ||
-                  placingOrder
-                }
+                disabled={!selectedAddressId || placingOrder}
                 onClick={placeOrder}
               >
                 <span>
@@ -924,25 +670,16 @@ function CheckoutPage() {
                     ? 'Creating order...'
                     : 'Continue to payment'}
                 </span>
-
                 <span>→</span>
               </button>
 
               <div className="checkout-security">
-                <span>✓</span>
-
+                <span className="checkout-security-icon">✓</span>
                 <div>
-                  <strong>
-                    Secure checkout
-                  </strong>
-
-                  <small>
-                    Your order information is
-                    protected.
-                  </small>
+                  <strong>Encrypted checkout</strong>
+                  <small>Your order &amp; address details are protected.</small>
                 </div>
               </div>
-
             </aside>
           </div>
         )}

@@ -1,5 +1,5 @@
 /* =========================================================
-   NOVACART — GLOBAL STYLES
+   NOVACART — GLOBAL STYLES (PORCELAIN & INDIGO)
 ========================================================= */
 
 *,
@@ -15,51 +15,56 @@ html {
 :root {
   /* ---------- Colors ---------- */
 
-  --bg: #ffffff;
+  --bg: #f6f7fb;
+  --bg-porcelain: #f6f7fb;
   --card: #ffffff;
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafc;
 
-  --text: #6b6375;
-  --text-h: #08060d;
-  --muted: #9993a1;
+  --text: #52525b;
+  --text-h: #09090b;
+  --muted: #71717a;
 
-  --border: #e8e5ec;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-subtle: rgba(15, 23, 42, 0.08);
 
-  --accent: #8b3dff;
-  --accent-dark: #6020c9;
+  --accent: #4f46e5;
+  --accent-dark: #4338ca;
+  --accent-indigo: #4f46e5;
+  --accent-indigo-hover: #4338ca;
 
-  --accent-bg: rgba(139, 61, 255, 0.09);
-  --accent-border: rgba(139, 61, 255, 0.35);
-  --accent-shadow: rgba(139, 61, 255, 0.22);
+  --accent-bg: #eef2ff;
+  --accent-indigo-soft: #eef2ff;
+  --accent-border: rgba(79, 70, 229, 0.35);
+  --accent-shadow: rgba(79, 70, 229, 0.22);
 
-  --image-bg: #f6f4f9;
-  --cta-bg: #f6f1ff;
+  --image-bg: #eef2ff;
+  --cta-bg: #eef2ff;
 
-  --sale: #e53935;
-  --success: #16834b;
-  --warning: #c77b00;
+  --sale: #e11d48;
+  --success: #059669;
+  --warning: #d97706;
 
   /* ---------- Effects ---------- */
 
-  --shadow:
-    0 14px 35px rgba(20, 10, 40, 0.08);
-
-  --shadow-hover:
-    0 20px 45px rgba(20, 10, 40, 0.12);
+  --shadow: 0 12px 30px -18px rgba(15, 23, 42, 0.14);
+  --shadow-hover: 0 20px 45px -16px rgba(15, 23, 42, 0.18);
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
-  --radius-xl: 24px;
+  --radius-xl: 22px;
 
   /* ---------- Typography ---------- */
 
   font-family:
-    Inter,
+    'Inter',
     ui-sans-serif,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
+    'Segoe UI',
+    Roboto,
     sans-serif;
 
   color: var(--text);
@@ -185,5 +190,61 @@ textarea {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================================
+   UI POLISH UTILITIES
+   ========================================================= */
+
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.product-card {
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--accent-border);
+}
+
+.product-card-image img {
+  transition: transform 0.3s ease;
+}
+
+.product-card:hover .product-card-image img {
+  transform: scale(1.04);
+}
+
+.product-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .site-navbar {
+    width: calc(100% - 24px);
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 10px 0;
+  }
+
+  .site-nav-links {
+    order: 3;
+    flex-basis: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
   }
 }

@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Table(
@@ -35,16 +36,15 @@ import java.time.LocalDateTime;
                 )
         }
 )
-
 public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length=100)
+    @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(length=500)
+    @Column(length = 500)
     private String description;
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -56,11 +56,11 @@ public class Product {
     @Column(nullable = false)
     private Integer stock;
 
-    @Column(name="image_url")
+    @Column(name = "image_url")
     private String imageUrl;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="category_id",nullable = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
     @CreationTimestamp
@@ -69,12 +69,20 @@ public class Product {
     @LastModifiedDate
     private LocalDateTime updatedAt;
 
-   @CreatedBy
+    @CreatedBy
     private String createdBy;
 
-   @LastModifiedBy
+    @LastModifiedBy
     private String updatedBy;
 
-   @Version
+    @Version
     private Long version;
+
+    @PrePersist
+    @PreUpdate
+    protected void ensureOriginalPrice() {
+        if (this.originalPrice == null) {
+            this.originalPrice = (this.price != null) ? this.price : BigDecimal.ZERO;
+        }
+    }
 }

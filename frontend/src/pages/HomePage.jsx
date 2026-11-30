@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
 import ProductCard from '../components/product/ProductCard'
+import '../styles/home.css'
 
 function HomePage() {
   const navigate = useNavigate()
@@ -11,37 +12,33 @@ function HomePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    const loadCatalog = async () => {
-      try {
-        setLoading(true)
-        setError('')
+  const loadCatalog = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError('')
 
-        const [productsResponse, categoriesResponse] =
-          await Promise.all([
-            api.get('/api/products?page=0&size=100'),
-            api.get('/api/categories'),
-          ])
+      const [productsResponse, categoriesResponse] = await Promise.all([
+        api.get('/api/products?page=0&size=100'),
+        api.get('/api/categories'),
+      ])
 
-        setProducts(productsResponse.data.content || [])
-        setCategories(categoriesResponse.data || [])
-      } catch (err) {
-        console.error('Failed to load homepage catalog:', err)
-        setError('Unable to load the catalog. Please try again.')
-      } finally {
-        setLoading(false)
-      }
+      setProducts(productsResponse.data?.content || [])
+      setCategories(Array.isArray(categoriesResponse.data) ? categoriesResponse.data : [])
+    } catch (err) {
+      console.error('Failed to load homepage catalog:', err)
+      setError('Unable to load the catalog. Please try again.')
+    } finally {
+      setLoading(false)
     }
-
-    loadCatalog()
   }, [])
+
+  useEffect(() => {
+    loadCatalog()
+  }, [loadCatalog])
 
   const discountedProducts = useMemo(() => {
     return products
-      .filter(
-        (product) =>
-          Number(product.originalPrice) > Number(product.price)
-      )
+      .filter((product) => Number(product.originalPrice) > Number(product.price))
       .slice(0, 8)
   }, [products])
 
@@ -73,7 +70,7 @@ function HomePage() {
 
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={loadCatalog}
             className="primary-button"
           >
             Try Again
@@ -85,25 +82,18 @@ function HomePage() {
 
   return (
     <main className="home-page">
-
-      {/* =========================
-          HERO
-      ========================= */}
-
       <section className="hero-section">
         <div className="hero-content">
-          <span className="hero-eyebrow">
-            WELCOME TO NOVACART
-          </span>
+          <span className="hero-eyebrow">2026 CURATED STOREFRONT</span>
 
           <h1>
             Everything you need.
-            <span> All in one cart.</span>
+            <span>All in one cart.</span>
           </h1>
 
           <p>
-            Discover carefully selected products across technology,
-            fashion, home, audio and everyday essentials.
+            Discover thoughtfully selected products across technology,
+            audio, wearables, home, and everyday essentials.
           </p>
 
           <div className="hero-actions">
@@ -112,13 +102,10 @@ function HomePage() {
               className="primary-button"
               onClick={handleShopNow}
             >
-              Shop Now
+              Shop Collection →
             </button>
 
-            <a
-              href="#deals"
-              className="secondary-button"
-            >
+            <a href="#deals" className="secondary-button">
               Explore Deals
             </a>
           </div>
@@ -126,30 +113,61 @@ function HomePage() {
 
         <div className="hero-visual">
           <div className="hero-card hero-card-main">
-            <span>NEW</span>
+            <span className="hero-card-tag">FEATURED DROP</span>
             <strong>NovaCart</strong>
-            <p>Smart shopping starts here.</p>
+            <p>Precision gear, effortless checkout, fast dispatch.</p>
           </div>
 
-          <div className="hero-floating-card">
-            <span>UP TO</span>
-            <strong>30% OFF</strong>
-            <small>Selected products</small>
+          <div className="hero-stats-pair">
+            <div className="hero-floating-card">
+              <span>SAVINGS</span>
+              <strong>Up to 30% OFF</strong>
+              <small>
+                {discountedProducts.length > 0
+                  ? `${discountedProducts.length} active deals`
+                  : 'Curated seasonal offers'}
+              </small>
+            </div>
+
+            <div className="hero-floating-card">
+              <span>CATALOG</span>
+              <strong>{products.length}+ Items</strong>
+              <small>{categories.length} categories</small>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* =========================
-          CATEGORIES
-      ========================= */}
+      <section className="trust-strip" aria-label="Store highlights">
+        <div className="trust-item">
+          <span className="trust-icon" aria-hidden="true">⚡</span>
+          <div>
+            <strong>Fast Delivery</strong>
+            <span>Quick dispatch across India</span>
+          </div>
+        </div>
+
+        <div className="trust-item">
+          <span className="trust-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Verified Quality</strong>
+            <span>Authentic products &amp; clear pricing</span>
+          </div>
+        </div>
+
+        <div className="trust-item">
+          <span className="trust-icon" aria-hidden="true">◈</span>
+          <div>
+            <strong>Flexible Payments</strong>
+            <span>UPI, Card &amp; Cash on Delivery</span>
+          </div>
+        </div>
+      </section>
 
       <section className="home-section">
         <div className="section-heading">
           <div>
-            <span className="section-eyebrow">
-              SHOP BY CATEGORY
-            </span>
-
+            <span className="section-eyebrow">SHOP BY CATEGORY</span>
             <h2>Find what you need</h2>
           </div>
 
@@ -165,36 +183,26 @@ function HomePage() {
               to={`/products?categoryId=${category.id}`}
               className="category-card"
             >
-              <div className="category-icon">
+              <div className="category-icon" aria-hidden="true">
                 {getCategoryIcon(category.name)}
               </div>
 
-              <div>
+              <div className="category-card-body">
                 <h3>{category.name}</h3>
-                <p>{category.description}</p>
+                <p>{category.description || 'Explore collection'}</p>
               </div>
 
-              <span className="category-arrow">→</span>
+              <span className="category-arrow" aria-hidden="true">→</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* =========================
-          DEALS
-      ========================= */}
-
       {discountedProducts.length > 0 && (
-        <section
-          className="home-section deals-section"
-          id="deals"
-        >
+        <section className="home-section deals-section" id="deals">
           <div className="section-heading">
             <div>
-              <span className="section-eyebrow">
-                TODAY'S DEALS
-              </span>
-
+              <span className="section-eyebrow">TODAY&apos;S DEALS</span>
               <h2>Worth adding to your cart</h2>
             </div>
 
@@ -205,26 +213,16 @@ function HomePage() {
 
           <div className="product-grid">
             {discountedProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-              />
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
       )}
 
-      {/* =========================
-          FEATURED PRODUCTS
-      ========================= */}
-
       <section className="home-section">
         <div className="section-heading">
           <div>
-            <span className="section-eyebrow">
-              FEATURED
-            </span>
-
+            <span className="section-eyebrow">FEATURED</span>
             <h2>Popular picks</h2>
           </div>
 
@@ -236,10 +234,7 @@ function HomePage() {
         {featuredProducts.length > 0 ? (
           <div className="product-grid">
             {featuredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-              />
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         ) : (
@@ -250,37 +245,23 @@ function HomePage() {
         )}
       </section>
 
-      {/* =========================
-          TRUST / CTA
-      ========================= */}
-
       <section className="bottom-cta">
         <div>
-          <span className="section-eyebrow">
-            NOVACART
-          </span>
-
+          <span className="section-eyebrow">NOVACART</span>
           <h2>Ready to find your next favorite?</h2>
-
-          <p>
-            Explore the complete NovaCart collection.
-          </p>
+          <p>Explore the complete NovaCart collection.</p>
         </div>
 
-        <Link
-          to="/products"
-          className="primary-button"
-        >
-          Explore Products
+        <Link to="/products" className="primary-button">
+          Explore Products →
         </Link>
       </section>
-
     </main>
   )
 }
 
 function getCategoryIcon(name) {
-  const normalizedName = name.toLowerCase()
+  const normalizedName = (name || '').toLowerCase()
 
   if (normalizedName.includes('computer')) return '⌨'
   if (normalizedName.includes('audio')) return '♫'

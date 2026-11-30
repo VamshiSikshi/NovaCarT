@@ -1,14 +1,14 @@
 package com.shivamsikarwar.novacart.service;
 
+import com.shivamsikarwar.novacart.dto.OrderRequestDto;
+import com.shivamsikarwar.novacart.dto.OrderItemRequestDto;
+import org.mockito.ArgumentCaptor;
+import java.math.BigDecimal;
 import com.shivamsikarwar.novacart.dto.OrderResponseDto;
 import com.shivamsikarwar.novacart.entity.*;
 import com.shivamsikarwar.novacart.exception.InvalidOrderStatusException;
 import com.shivamsikarwar.novacart.exception.ResourceNotFoundException;
-import com.shivamsikarwar.novacart.repository.AddressRepository;
-import com.shivamsikarwar.novacart.repository.CartRepository;
-import com.shivamsikarwar.novacart.repository.OrderRepository;
-import com.shivamsikarwar.novacart.repository.ProductRepository;
-import com.shivamsikarwar.novacart.repository.UserRepository;
+import com.shivamsikarwar.novacart.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,12 +17,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
-
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -46,6 +43,9 @@ class OrderServiceTest {
 
     @InjectMocks
     private OrderService orderService;
+
+    @Mock
+    private PaymentRepository paymentRepository;
 
     @BeforeEach
     void setUpSecurityContext() {
@@ -155,11 +155,23 @@ class OrderServiceTest {
         order.setStatus(OrderStatus.PENDING);
         order.getItems().add(item);
 
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setMethod(PaymentMethod.COD);
+        payment.setStatus(PaymentStatus.PENDING);
+        payment.setAmount(new java.math.BigDecimal("200.00"));
+
         when(userRepository.findByUsername("user1"))
                 .thenReturn(Optional.of(user));
 
         when(orderRepository.findByIdAndUserId(100L, 1L))
                 .thenReturn(Optional.of(order));
+
+        when(paymentRepository.findByOrder_Id(100L))
+                .thenReturn(Optional.of(payment));
+
+        when(paymentRepository.save(payment))
+                .thenReturn(payment);
 
         when(orderRepository.save(order))
                 .thenReturn(order);
@@ -173,6 +185,10 @@ class OrderServiceTest {
 
         verify(orderRepository)
                 .save(order);
+
+        assertEquals(PaymentStatus.CANCELLED, payment.getStatus());
+
+        verify(paymentRepository).save(payment);
     }
 
     @Test
@@ -392,5 +408,136 @@ class OrderServiceTest {
 
         verify(orderRepository, never())
                 .save(any(Order.class));
+    }
+
+
+    @Test
+    void userCanCreateCodOrderAndPayment() {
+
+        User user = new User();
+        user.setId(1L);
+        user.setUsername("user1");
+
+        Address address = new Address();
+        address.setId(20L);
+        address.setUser(user);
+        address.setFullName("Test User");
+        address.setPhone("9876543210");
+        address.setAddressLine("Test Street");
+        address.setCity("Gwalior");
+        address.setState("Madhya Pradesh");
+        address.setPostalCode("474001");
+        address.setCountry("India");
+        address.setType(AddressType.HOME);
+
+        Product product = new Product();
+        product.setId(10L);
+        product.setName("Test Product");
+        product.setPrice(new BigDecimal("125.50"));
+        product.setStock(10);
+
+        OrderItemRequestDto itemRequest = new OrderItemRequestDto();
+        itemRequest.setProductId(10L);
+        itemRequest.setQuantity(2);
+
+        OrderRequestDto request = new OrderRequestDto();
+        request.setAddressId(20L);
+        request.setPaymentMethod(PaymentMethod.COD);
+        request.setItems(java.util.List.of(itemRequest));
+
+        when(userRepository.findByUsername("user1"))
+                .thenReturn(Optional.of(user));
+
+        when(addressRepository.findByIdAndUserId(20L, 1L))
+                .thenReturn(Optional.of(address));
+
+        when(productRepository.findById(10L))
+                .thenReturn(Optional.of(product));
+
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> {
+                    Order order = invocation.getArgument(0);
+                    order.setId(100L);
+                    return order;
+                });
+
+        when(cartRepository.findByUserId(1L))
+                .thenReturn(Optional.empty());
+
+        OrderResponseDto response = orderService.createOrder(request);
+
+        assertNotNull(response);
+        assertEquals(100L, response.getId());
+        assertEquals(OrderStatus.PENDING, response.getStatus());
+        assertEquals(
+                new BigDecimal("251.00"),
+                response.getTotalAmount()
+        );
+
+        assertEquals(8, product.getStock());
+
+        ArgumentCaptor<Payment> paymentCaptor =
+                ArgumentCaptor.forClass(Payment.class);
+
+        verify(paymentRepository).save(paymentCaptor.capture());
+
+        Payment savedPayment = paymentCaptor.getValue();
+
+        assertEquals(PaymentMethod.COD, savedPayment.getMethod());
+        assertEquals(PaymentStatus.PENDING, savedPayment.getStatus());
+        assertEquals(
+                new BigDecimal("251.00"),
+                savedPayment.getAmount()
+        );
+        assertEquals(100L, savedPayment.getOrder().getId());
+        assertNull(savedPayment.getTransactionId());
+    }
+
+    @Test
+    void cardPaymentCheckoutIsRejected() {
+
+        OrderRequestDto request = new OrderRequestDto();
+        request.setPaymentMethod(PaymentMethod.CARD);
+
+        OrderItemRequestDto item = new OrderItemRequestDto();
+        item.setProductId(10L);
+        item.setQuantity(1);
+
+        request.setItems(java.util.List.of(item));
+
+        assertThrows(
+                com.shivamsikarwar.novacart.exception.InvalidPaymentException.class,
+                () -> orderService.createOrder(request)
+        );
+
+        verifyNoInteractions(userRepository);
+        verifyNoInteractions(addressRepository);
+        verifyNoInteractions(productRepository);
+        verifyNoInteractions(orderRepository);
+        verifyNoInteractions(paymentRepository);
+    }
+
+    @Test
+    void upiPaymentCheckoutIsRejected() {
+
+        OrderRequestDto request = new OrderRequestDto();
+        request.setPaymentMethod(PaymentMethod.UPI);
+
+        OrderItemRequestDto item = new OrderItemRequestDto();
+        item.setProductId(10L);
+        item.setQuantity(1);
+
+        request.setItems(java.util.List.of(item));
+
+        assertThrows(
+                com.shivamsikarwar.novacart.exception.InvalidPaymentException.class,
+                () -> orderService.createOrder(request)
+        );
+
+        verifyNoInteractions(userRepository);
+        verifyNoInteractions(addressRepository);
+        verifyNoInteractions(productRepository);
+        verifyNoInteractions(orderRepository);
+        verifyNoInteractions(paymentRepository);
     }
 }

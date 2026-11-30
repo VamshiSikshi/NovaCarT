@@ -35,3 +35,10 @@ build/
 
 # Local Spring configuration
 src/main/resources/application-local.properties
+
+# Database dumps, secrets, and key files
+*.sql
+*.pem
+.env
+.env.*
+!.env.example

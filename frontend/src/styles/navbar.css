@@ -1,343 +1,307 @@
 /* =========================================================
-   NAVBAR
-   ========================================================= */
+   NOVACART — NAVBAR (2026 PRECISION HEADER)
+========================================================= */
 
 .site-header {
   position: sticky;
   top: 0;
   z-index: 1000;
   width: 100%;
-  background: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(9, 9, 11, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
-
-/* ---------------------------------------------------------
-   Navbar Container
-   --------------------------------------------------------- */
 
 .site-navbar {
-  width: min(1180px, calc(100% - 40px));
-  min-height: 72px;
+  width: min(1240px, calc(100% - 32px));
+  min-height: 68px;
   margin: 0 auto;
-
   display: flex;
   align-items: center;
-  gap: 28px;
+  justify-content: space-between;
+  gap: 20px;
 }
 
-/* ---------------------------------------------------------
-   Brand
-   --------------------------------------------------------- */
-
+/* Brand */
 .site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
-
-  color: var(--text-h);
-  font-size: 23px;
-  font-weight: 850;
-  letter-spacing: -1.2px;
+  color: var(--text-h, #09090b);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   text-decoration: none;
 }
 
-.site-brand span {
-  color: var(--accent);
+.site-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #6d28d9);
 }
 
-/* ---------------------------------------------------------
-   Navigation Links
-   --------------------------------------------------------- */
+.site-brand span {
+  color: var(--accent, #6d28d9);
+}
+
+/* Mobile Toggle (hidden on desktop) */
+.navbar-menu-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(9, 9, 11, 0.12);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Desktop Menu Row */
+.site-nav-menu {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
 
 .site-nav-links {
   display: flex;
   align-items: center;
-  gap: 3px;
-  flex: 1;
+  gap: 4px;
 }
 
 .site-nav-link {
-  position: relative;
-
-  padding: 9px 12px;
-  border-radius: 9px;
-
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 650;
-  text-decoration: none;
-
-  transition:
-    color 0.2s ease,
-    background 0.2s ease;
-}
-
-.site-nav-link:hover,
-.site-nav-link.active {
-  color: var(--accent);
-  background: var(--accent-bg);
-}
-
-.admin-link {
-  margin-left: 4px;
-}
-
-/* ---------------------------------------------------------
-   Right Side Actions
-   --------------------------------------------------------- */
-
-.site-nav-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  color: #52525b;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.18s ease, background 0.18s ease;
 }
 
-/* ---------------------------------------------------------
-   Login / Register
-   --------------------------------------------------------- */
+.site-nav-link:hover {
+  color: #09090b;
+  background: rgba(9, 9, 11, 0.04);
+}
 
-.nav-login,
-.nav-register,
-.nav-logout {
-  min-height: 38px;
+.site-nav-link.active {
+  color: var(--accent, #6d28d9);
+  background: rgba(109, 40, 217, 0.09);
+}
 
+.navbar-cart-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: var(--accent, #6d28d9);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
 
-  padding: 0 15px;
-  border-radius: 9px;
+/* Right Actions */
+.site-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
 
-  font-size: 12px;
-  font-weight: 750;
+.nav-login,
+.nav-register {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 650;
   text-decoration: none;
-
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
+  white-space: nowrap;
+  transition: all 0.18s ease;
 }
 
 .nav-login {
-  color: var(--text-h);
+  color: #09090b;
+  border: 1px solid rgba(9, 9, 11, 0.12);
+  background: #ffffff;
 }
 
 .nav-login:hover {
-  color: var(--accent);
+  border-color: rgba(9, 9, 11, 0.25);
+  background: #f4f4f5;
 }
 
 .nav-register {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-
-  box-shadow: 0 8px 20px var(--accent-shadow);
+  color: #ffffff;
+  background: #09090b;
+  border: 1px solid #09090b;
 }
 
 .nav-register:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 11px 25px var(--accent-shadow);
+  background: var(--accent, #6d28d9);
+  border-color: var(--accent, #6d28d9);
 }
 
-/* ---------------------------------------------------------
-   Logged-in Account Section
-   Profile + Greeting + Settings + Logout
-   --------------------------------------------------------- */
-
+/* Logged-in Account */
 .navbar-account {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
-
-/* ---------------------------------------------------------
-   Profile Image
-   --------------------------------------------------------- */
 
 .navbar-profile-link {
-  width: 38px;
-  height: 38px;
-
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-
-  flex-shrink: 0;
-
-  border-radius: 50%;
+  gap: 8px;
+  padding: 3px 12px 3px 4px;
+  border: 1px solid rgba(9, 9, 11, 0.1);
+  border-radius: 9999px;
+  background: #ffffff;
   text-decoration: none;
-  overflow: hidden;
-
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.navbar-profile-link:hover {
-  transform: translateY(-1px);
-}
-
+.navbar-profile-link:hover,
 .navbar-profile-link.active {
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--accent, #6d28d9);
+  box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.12);
+}
+
+.navbar-profile-image,
+.navbar-profile-placeholder {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .navbar-profile-image {
-  width: 38px;
-  height: 38px;
-
-  display: block;
-
-  border-radius: 50%;
   object-fit: cover;
 }
 
 .navbar-profile-placeholder {
-  width: 38px;
-  height: 38px;
-
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-
-  border-radius: 50%;
-
-  background: var(--accent);
-  color: #fff;
-
-  font-size: 15px;
-  font-weight: 750;
+  background: var(--accent, #6d28d9);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-/* ---------------------------------------------------------
-   Greeting
-   --------------------------------------------------------- */
-
 .navbar-greeting {
-  max-width: 150px;
-
+  max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  color: var(--text);
+  color: #18181b;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
-
-/* ---------------------------------------------------------
-   Settings
-   --------------------------------------------------------- */
 
 .navbar-settings-link {
-  width: 38px;
-  height: 38px;
-
-  display: flex;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(9, 9, 11, 0.1);
+  background: #ffffff;
+  color: #52525b;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-
-  flex-shrink: 0;
-
-  border-radius: 50%;
-
-  color: var(--text);
   text-decoration: none;
-
-  transition:
-    color 0.2s ease,
-    background 0.2s ease,
-    transform 0.2s ease;
+  transition: all 0.18s ease;
 }
 
-.navbar-settings-link:hover {
-  background: var(--accent-bg);
-  color: var(--accent);
-  transform: translateY(-1px);
-}
-
+.navbar-settings-link:hover,
 .navbar-settings-link.active {
-  background: var(--accent-bg);
-  color: var(--accent);
+  color: var(--accent, #6d28d9);
+  border-color: rgba(109, 40, 217, 0.3);
+  background: rgba(109, 40, 217, 0.08);
 }
 
 .navbar-settings-icon {
-  width: 21px;
-  height: 21px;
-
-  display: block;
+  width: 18px;
+  height: 18px;
 }
 
-/* ---------------------------------------------------------
-   Logout
-   --------------------------------------------------------- */
-
 .navbar-logout-button {
-  min-height: 38px;
-
-  padding: 0 15px;
-
-  border: 1px solid var(--border);
-  border-radius: 9px;
-
-  background: var(--card);
-  color: var(--text-h);
-
-  font: inherit;
-  font-size: 12px;
-  font-weight: 750;
-
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(9, 9, 11, 0.12);
+  background: #ffffff;
+  color: #09090b;
+  font-size: 12.5px;
+  font-weight: 650;
   cursor: pointer;
-
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
+  transition: all 0.18s ease;
 }
 
 .navbar-logout-button:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent);
-  transform: translateY(-1px);
+  border-color: rgba(225, 29, 72, 0.35);
+  background: #fff1f2;
+  color: #e11d48;
 }
 
-/* =========================================================
-   RESPONSIVE NAVBAR
-   ========================================================= */
-
-@media (max-width: 700px) {
+/* Mobile Drawer — Prevents Overlapping Content Below */
+@media (max-width: 820px) {
   .site-navbar {
-    width: min(100% - 24px, 1180px);
-    gap: 16px;
+    width: calc(100% - 24px);
+    min-height: 60px;
+    flex-wrap: wrap;
+    padding: 8px 0;
   }
 
-  .navbar-account {
-    gap: 10px;
+  .navbar-menu-toggle {
+    display: inline-flex;
   }
 
-  .navbar-greeting {
-    max-width: 100px;
+  .site-nav-menu {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 0 6px;
+    border-top: 1px solid rgba(9, 9, 11, 0.08);
   }
 
-  .navbar-profile-link,
-  .navbar-profile-image,
-  .navbar-profile-placeholder,
-  .navbar-settings-link {
-    width: 36px;
-    height: 36px;
+  .site-nav-menu.open {
+    display: flex;
   }
 
-  .navbar-settings-icon {
-    width: 20px;
-    height: 20px;
+  .site-nav-links {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
 
-  .navbar-logout-button {
-    min-height: 36px;
-    padding: 0 12px;
+  .site-nav-link {
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .site-nav-actions {
+    justify-content: flex-start;
+    padding-top: 4px;
   }
 }

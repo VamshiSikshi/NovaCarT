@@ -4,7 +4,9 @@ import com.shivamsikarwar.novacart.dto.UserRequestDto;
 import com.shivamsikarwar.novacart.dto.UserResponseDto;
 import com.shivamsikarwar.novacart.entity.Role;
 import com.shivamsikarwar.novacart.entity.User;
+import com.shivamsikarwar.novacart.entity.UserProfile;
 import com.shivamsikarwar.novacart.exception.ResourceAlreadyExistsException;
+import com.shivamsikarwar.novacart.repository.UserProfileRepository;
 import com.shivamsikarwar.novacart.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,9 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private UserProfileRepository userProfileRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -89,6 +94,9 @@ class UserServiceTest {
 
         verify(userRepository)
                 .save(any(User.class));
+
+        verify(userProfileRepository)
+                .save(any(UserProfile.class));
     }
 
     @Test
@@ -113,6 +121,9 @@ class UserServiceTest {
 
         verify(userRepository, never())
                 .save(any(User.class));
+
+        verify(userProfileRepository, never())
+                .save(any(UserProfile.class));
     }
 
     @Test
@@ -140,6 +151,9 @@ class UserServiceTest {
 
         verify(userRepository, never())
                 .save(any(User.class));
+
+        verify(userProfileRepository, never())
+                .save(any(UserProfile.class));
     }
 
     @Test
@@ -181,6 +195,9 @@ class UserServiceTest {
                                 .equals("encoded-password")
                                 && savedUser.getRole() == Role.USER
                 ));
+
+        verify(userProfileRepository)
+                .save(any(UserProfile.class));
     }
 
     @Test

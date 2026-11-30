@@ -6,13 +6,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -75,7 +76,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(InvalidPasswordResetTokenException.class)
-    public ResponseEntity<Map<String, Object>> handleInvalidPasswordResetToken(
+    public ResponseEntity handleInvalidPasswordResetToken(
             InvalidPasswordResetTokenException ex) {
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -169,6 +170,18 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuthenticationException(
+            AuthenticationException ex,
+            HttpServletRequest request) {
+
+        return buildResponseEntity(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username or password",
+                request
+        );
+    }
+
     // =========================
     // FORBIDDEN
     // =========================
@@ -233,6 +246,22 @@ public class GlobalExceptionHandler {
         return buildResponseEntity(
                 HttpStatus.BAD_REQUEST,
                 ex.getMessage(),
+                request
+        );
+    }
+
+    // =========================
+    // METHOD NOT ALLOWED
+    // =========================
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+
+        return buildResponseEntity(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "Request method not allowed",
                 request
         );
     }
@@ -308,6 +337,4 @@ public class GlobalExceptionHandler {
 
         return response;
     }
-
-
 }

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../../api/axios'
+import { useAuth } from '../../context/useAuth'
 import '../../styles/product-details.css'
 
 function ProductDetailsPage() {
   const { productId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const { user } = useAuth()
 
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -19,20 +22,19 @@ function ProductDetailsPage() {
   const [messageType, setMessageType] = useState('success')
 
   useEffect(() => {
+    setQuantity(1)
+    setMessage('')
+
     const fetchProduct = async () => {
       try {
         setLoading(true)
         setError('')
 
-        const response = await api.get(
-          `/api/products/${productId}`
-        )
-
+        const response = await api.get(`/api/products/${productId}`)
         setProduct(response.data)
-      } catch (error) {
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Unable to load this product.'
+          err.response?.data?.message || 'Unable to load this product.'
         )
       } finally {
         setLoading(false)
@@ -47,8 +49,18 @@ function ProductDetailsPage() {
     setMessageType(type)
   }
 
+  const redirectToLogin = () => {
+    navigate('/login', {
+      state: { from: location.pathname },
+    })
+  }
+
+  const maxStock = Number(product?.stock || 0)
+
   const increaseQuantity = () => {
-    setQuantity((current) => current + 1)
+    setQuantity((current) =>
+      maxStock > 0 ? Math.min(maxStock, current + 1) : current + 1
+    )
   }
 
   const decreaseQuantity = () => {
@@ -57,15 +69,20 @@ function ProductDetailsPage() {
 
   const handleQuantityChange = (event) => {
     const value = Number(event.target.value)
+    if (!Number.isFinite(value)) return
 
-    if (!Number.isFinite(value)) {
-      return
-    }
-
-    setQuantity(Math.max(1, value))
+    const clamped = Math.max(1, Math.floor(value))
+    setQuantity(maxStock > 0 ? Math.min(maxStock, clamped) : clamped)
   }
 
   const handleAddToCart = async () => {
+    if (!product) return
+
+    if (!user) {
+      redirectToLogin()
+      return
+    }
+
     setAdding(true)
     setMessage('')
 
@@ -74,11 +91,15 @@ function ProductDetailsPage() {
         productId: product.id,
         quantity,
       })
-
       showMessage('Product added to your cart.')
-    } catch (error) {
+    } catch (err) {
+      if (err.response?.status === 401) {
+        redirectToLogin()
+        return
+      }
+
       showMessage(
-        error.response?.data?.message ||
+        err.response?.data?.message ||
           'Unable to add this product to cart.',
         'error'
       )
@@ -88,6 +109,13 @@ function ProductDetailsPage() {
   }
 
   const handleBuyNow = async () => {
+    if (!product) return
+
+    if (!user) {
+      redirectToLogin()
+      return
+    }
+
     setBuying(true)
     setMessage('')
 
@@ -96,15 +124,18 @@ function ProductDetailsPage() {
         productId: product.id,
         quantity,
       })
-
       navigate('/checkout')
-    } catch (error) {
+    } catch (err) {
+      if (err.response?.status === 401) {
+        redirectToLogin()
+        return
+      }
+
       showMessage(
-        error.response?.data?.message ||
+        err.response?.data?.message ||
           'Unable to continue to checkout.',
         'error'
       )
-
       setBuying(false)
     }
   }
@@ -115,7 +146,6 @@ function ProductDetailsPage() {
         <div className="product-details-shell">
           <div className="product-details-skeleton">
             <div className="skeleton-image" />
-
             <div className="skeleton-content">
               <span />
               <span />
@@ -135,19 +165,10 @@ function ProductDetailsPage() {
         <div className="product-details-shell">
           <div className="product-error-state">
             <div className="error-icon">!</div>
-
-            <p className="product-eyebrow">
-              PRODUCT ERROR
-            </p>
-
-            <h1>We couldn't load this product.</h1>
-
+            <p className="product-eyebrow">PRODUCT ERROR</p>
+            <h1>We couldn&apos;t load this product.</h1>
             <p>{error}</p>
-
-            <Link
-              to="/products"
-              className="product-secondary-button"
-            >
+            <Link to="/products" className="product-secondary-button">
               ← Back to products
             </Link>
           </div>
@@ -162,17 +183,9 @@ function ProductDetailsPage() {
         <div className="product-details-shell">
           <div className="product-error-state">
             <div className="error-icon">?</div>
-
-            <p className="product-eyebrow">
-              PRODUCT NOT FOUND
-            </p>
-
-            <h1>This product doesn't exist.</h1>
-
-            <Link
-              to="/products"
-              className="product-secondary-button"
-            >
+            <p className="product-eyebrow">PRODUCT NOT FOUND</p>
+            <h1>This product doesn&apos;t exist.</h1>
+            <Link to="/products" className="product-secondary-button">
               Browse products
             </Link>
           </div>
@@ -183,33 +196,27 @@ function ProductDetailsPage() {
 
   const price = Number(product.price || 0)
   const originalPrice = Number(product.originalPrice || 0)
-
-  const hasDiscount =
-    originalPrice > 0 &&
-    originalPrice > price
-
+  const hasDiscount = originalPrice > 0 && originalPrice > price
   const discountPercentage = hasDiscount
-    ? Math.round(
-        ((originalPrice - price) / originalPrice) * 100
-      )
+    ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : 0
 
-  const fallbackImage = `https://placehold.co/900x900/f5f2fb/7135e8?text=${encodeURIComponent(
-    product.name
+  const fallbackImage = `https://placehold.co/900x900/eef2ff/4338ca?text=${encodeURIComponent(
+    product.name || 'NovaCart'
   )}`
 
   const imageUrl =
-    product.imageUrl &&
-    product.imageUrl.startsWith('http')
+    product.imageUrl && product.imageUrl.startsWith('http')
       ? product.imageUrl
       : fallbackImage
+
+  const isOutOfStock = maxStock <= 0
 
   return (
     <main className="product-details-page">
       <div className="product-details-shell">
-
         {/* Breadcrumb */}
-        <nav className="product-breadcrumb">
+        <nav className="product-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Home</Link>
           <span>/</span>
           <Link to="/products">Products</Link>
@@ -219,20 +226,16 @@ function ProductDetailsPage() {
 
         {/* Main Product */}
         <section className="product-main">
-
           {/* Product Image */}
           <div className="product-visual-column">
             <div className="product-image-area">
-
               {hasDiscount && (
                 <span className="product-sale-badge">
                   {discountPercentage}% OFF
                 </span>
               )}
 
-              <span className="product-image-number">
-                01
-              </span>
+              <span className="product-image-number">01</span>
 
               <img
                 className="product-main-image"
@@ -250,26 +253,20 @@ function ProductDetailsPage() {
             </div>
 
             <p className="product-image-hint">
-              Hover to explore product
+              Hover to zoom in on product details
             </p>
           </div>
 
           {/* Product Information */}
           <div className="product-info">
-
             <div className="product-info-topline">
               <span className="product-category-label">
                 {product.categoryName || 'Collection'}
               </span>
-
-              <span className="product-sku">
-                SKU #{product.id}
-              </span>
+              <span className="product-sku">SKU #{product.id}</span>
             </div>
 
-            <h1 className="product-title">
-              {product.name}
-            </h1>
+            <h1 className="product-title">{product.name}</h1>
 
             <p className="product-short-description">
               {product.description}
@@ -304,32 +301,31 @@ function ProductDetailsPage() {
 
             {/* Availability */}
             <div className="product-availability">
-              <span className="availability-icon">
-                ✓
+              <span
+                className={`availability-icon ${
+                  isOutOfStock ? 'out-of-stock' : 'in-stock'
+                }`}
+              >
+                {isOutOfStock ? '!' : '✓'}
               </span>
 
               <div>
                 <strong>
-                  {product.stock > 0
-                    ? 'Available'
-                    : 'Currently unavailable'}
+                  {isOutOfStock ? 'Currently unavailable' : 'Available'}
                 </strong>
-
                 <span>
-                  {product.stock > 0
-                    ? 'Ready to order'
-                    : 'Check back later'}
+                  {isOutOfStock
+                    ? 'Check back later'
+                    : `${maxStock} units ready to order`}
                 </span>
               </div>
             </div>
 
             {/* Quantity */}
-            {product.stock > 0 && (
+            {!isOutOfStock && (
               <div className="product-purchase-row">
                 <div className="quantity-section">
-                  <span className="quantity-label">
-                    Quantity
-                  </span>
+                  <span className="quantity-label">Quantity</span>
 
                   <div className="quantity-control">
                     <button
@@ -344,6 +340,7 @@ function ProductDetailsPage() {
                     <input
                       type="number"
                       min="1"
+                      max={maxStock}
                       value={quantity}
                       onChange={handleQuantityChange}
                       aria-label="Product quantity"
@@ -352,6 +349,7 @@ function ProductDetailsPage() {
                     <button
                       type="button"
                       onClick={increaseQuantity}
+                      disabled={quantity >= maxStock}
                       aria-label="Increase quantity"
                     >
                       +
@@ -363,114 +361,69 @@ function ProductDetailsPage() {
 
             {/* Actions */}
             <div className="product-actions">
-
               <button
                 type="button"
                 className="add-cart-button"
                 onClick={handleAddToCart}
-                disabled={
-                  adding ||
-                  buying ||
-                  product.stock === 0
-                }
+                disabled={adding || buying || isOutOfStock}
               >
-                <span>
-                  {adding
-                    ? 'Adding...'
-                    : 'Add to Cart'}
-                </span>
-
-                <span className="action-arrow">
-                  →
-                </span>
+                <span>{adding ? 'Adding...' : 'Add to Cart'}</span>
+                <span className="action-arrow">→</span>
               </button>
 
               <button
                 type="button"
                 className="buy-now-button"
                 onClick={handleBuyNow}
-                disabled={
-                  adding ||
-                  buying ||
-                  product.stock === 0
-                }
+                disabled={adding || buying || isOutOfStock}
               >
-                <span>
-                  {buying
-                    ? 'Opening checkout...'
-                    : 'Buy Now'}
-                </span>
-
-                <span className="action-arrow">
-                  ↗
-                </span>
+                <span>{buying ? 'Opening checkout...' : 'Buy Now'}</span>
+                <span className="action-arrow">↗</span>
               </button>
             </div>
 
             {/* Feedback */}
             {message && (
-              <div
-                className={`product-message ${messageType}`}
-              >
-                <span>
-                  {messageType === 'success'
-                    ? '✓'
-                    : '!'}
-                </span>
-
+              <div className={`product-message ${messageType}`} role="status">
+                <span>{messageType === 'success' ? '✓' : '!'}</span>
                 {message}
               </div>
             )}
 
             {/* Trust Cards */}
             <div className="product-trust-grid">
-
               <div className="product-trust-card">
                 <span className="trust-icon">✓</span>
-
                 <div>
                   <strong>Quality products</strong>
-                  <span>
-                    Carefully selected for NovaCart
-                  </span>
+                  <span>Carefully selected for NovaCart</span>
                 </div>
               </div>
 
               <div className="product-trust-card">
                 <span className="trust-icon">↻</span>
-
                 <div>
                   <strong>Easy ordering</strong>
-                  <span>
-                    Simple shopping experience
-                  </span>
+                  <span>Simple shopping experience</span>
                 </div>
               </div>
 
               <div className="product-trust-card">
                 <span className="trust-icon">◇</span>
-
                 <div>
                   <strong>Secure checkout</strong>
-                  <span>
-                    Protected payment flow
-                  </span>
+                  <span>Protected payment flow</span>
                 </div>
               </div>
-
             </div>
           </div>
         </section>
 
         {/* Details */}
         <section className="product-details-section">
-
           <div className="details-heading">
             <div>
-              <p className="product-eyebrow">
-                01 / DETAILS
-              </p>
-
+              <p className="product-eyebrow">01 / DETAILS</p>
               <h2>
                 Everything you need
                 <br />
@@ -479,33 +432,24 @@ function ProductDetailsPage() {
             </div>
 
             <div className="details-introduction">
+              <p>{product.description}</p>
               <p>
-                {product.description}
-              </p>
-
-              <p>
-                Discover more from the NovaCart
-                collection and find products designed
-                around the way you live, work and shop.
+                Discover more from the NovaCart collection and find products
+                designed around the way you live, work and shop.
               </p>
             </div>
           </div>
 
           <div className="product-specification-card">
-
             <div className="specification-header">
               <div>
                 <span>PRODUCT INFORMATION</span>
                 <h3>Product details</h3>
               </div>
-
-              <span className="specification-number">
-                #{product.id}
-              </span>
+              <span className="specification-number">#{product.id}</span>
             </div>
 
             <div className="specification-grid">
-
               <div className="specification-item">
                 <span>Product</span>
                 <strong>{product.name}</strong>
@@ -513,32 +457,22 @@ function ProductDetailsPage() {
 
               <div className="specification-item">
                 <span>Category</span>
-                <strong>
-                  {product.categoryName || '—'}
-                </strong>
+                <strong>{product.categoryName || '—'}</strong>
               </div>
 
               <div className="specification-item">
                 <span>Current price</span>
-                <strong>
-                  ₹{price.toLocaleString('en-IN')}
-                </strong>
+                <strong>₹{price.toLocaleString('en-IN')}</strong>
               </div>
 
               <div className="specification-item">
                 <span>Availability</span>
-                <strong>
-                  {product.stock > 0
-                    ? 'Available'
-                    : 'Unavailable'}
-                </strong>
+                <strong>{isOutOfStock ? 'Unavailable' : 'Available'}</strong>
               </div>
-
             </div>
 
             <div className="description-block">
               <span>DESCRIPTION</span>
-
               <p>{product.description}</p>
             </div>
           </div>
@@ -547,26 +481,19 @@ function ProductDetailsPage() {
         {/* Continue Shopping */}
         <section className="product-bottom-cta">
           <div>
-            <p className="product-eyebrow">
-              NOVACART COLLECTION
-            </p>
-
+            <p className="product-eyebrow">NOVACART COLLECTION</p>
             <h2>
               Find something else
               <br />
-              you'll love.
+              you&apos;ll love.
             </h2>
           </div>
 
-          <Link
-            to="/products"
-            className="product-explore-button"
-          >
+          <Link to="/products" className="product-explore-button">
             <span>Explore products</span>
             <span>→</span>
           </Link>
         </section>
-
       </div>
     </main>
   )

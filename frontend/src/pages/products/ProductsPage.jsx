@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
 import ProductCard from '../../components/product/ProductCard'
 import '../../styles/products.css'
 
 function ProductsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const categoryId = searchParams.get('categoryId') || ''
+
   const [products, setProducts] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [keyword, setKeyword] = useState('')
   const [search, setSearch] = useState('')
-
   const [sort, setSort] = useState('id,desc')
 
   const [page, setPage] = useState(0)
@@ -21,53 +24,101 @@ function ProductsPage() {
   const pageSize = 12
 
   useEffect(() => {
-    const loadProducts = async () => {
-      setLoading(true)
-      setError('')
+    let active = true
 
+    const loadCategories = async () => {
       try {
-        const params = new URLSearchParams({
-          page: page.toString(),
-          size: pageSize.toString(),
-          sort,
-        })
-
-        let endpoint = `/api/products?${params.toString()}`
-
-        if (search.trim()) {
-          params.set('keyword', search.trim())
-          endpoint = `/api/products/search?${params.toString()}`
+        const res = await api.get('/api/categories')
+        if (active) {
+          setCategories(Array.isArray(res.data) ? res.data : [])
         }
-
-        const response = await api.get(endpoint)
-
-        setProducts(response.data.content || [])
-        setTotalPages(response.data.totalPages || 0)
-        setTotalElements(response.data.totalElements || 0)
-      } catch (error) {
-        setError(
-          error.response?.data?.message ||
-            'Unable to load products. Please try again.'
-        )
-      } finally {
-        setLoading(false)
+      } catch {
+        // Keep catalog usable even if category fetch fails
       }
     }
 
+    loadCategories()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const activeCategoryName =
+    categories.find((cat) => String(cat.id) === String(categoryId))?.name ||
+    (categoryId ? `Category #${categoryId}` : '')
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const params = new URLSearchParams({
+        page: page.toString(),
+        size: pageSize.toString(),
+        sort,
+      })
+
+      let endpoint = `/api/products?${params.toString()}`
+
+      if (search.trim()) {
+        params.set('keyword', search.trim())
+        endpoint = `/api/products/search?${params.toString()}`
+      } else if (categoryId) {
+        params.set('categoryId', categoryId)
+        endpoint = `/api/products?${params.toString()}`
+      }
+
+      const response = await api.get(endpoint)
+
+      setProducts(response.data?.content || [])
+      setTotalPages(response.data?.totalPages || 0)
+      setTotalElements(response.data?.totalElements || 0)
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          'Unable to load products. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [page, search, categoryId, sort])
+
+  useEffect(() => {
     loadProducts()
-  }, [page, search, sort])
+  }, [loadProducts])
+
+  useEffect(() => {
+    setPage(0)
+  }, [categoryId, search])
 
   const handleSearch = (event) => {
     event.preventDefault()
-
-    setPage(0)
     setSearch(keyword.trim())
   }
 
   const clearSearch = () => {
     setKeyword('')
     setSearch('')
-    setPage(0)
+  }
+
+  const selectCategory = (id) => {
+    const next = new URLSearchParams(searchParams)
+    if (id) {
+      next.set('categoryId', String(id))
+    } else {
+      next.delete('categoryId')
+    }
+    setSearchParams(next)
+  }
+
+  const clearCategory = () => {
+    selectCategory('')
+  }
+
+  const clearAllFilters = () => {
+    clearSearch()
+    clearCategory()
   }
 
   const handleSort = (event) => {
@@ -81,7 +132,6 @@ function ProductsPage() {
     }
 
     setPage(pageNumber)
-
     window.scrollTo({
       top: 0,
       behavior: 'smooth',
@@ -90,25 +140,13 @@ function ProductsPage() {
 
   const getVisiblePages = () => {
     if (totalPages <= 5) {
-      return Array.from(
-        { length: totalPages },
-        (_, index) => index
-      )
+      return Array.from({ length: totalPages }, (_, index) => index)
     }
 
-    const pages = new Set([
-      0,
-      totalPages - 1,
-      page,
-      page - 1,
-      page + 1,
-    ])
+    const pages = new Set([0, totalPages - 1, page, page - 1, page + 1])
 
     return Array.from(pages)
-      .filter(
-        (pageNumber) =>
-          pageNumber >= 0 && pageNumber < totalPages
-      )
+      .filter((pageNumber) => pageNumber >= 0 && pageNumber < totalPages)
       .sort((a, b) => a - b)
   }
 
@@ -117,32 +155,25 @@ function ProductsPage() {
   return (
     <main className="products-page">
       <div className="products-container">
-
-        {/* =========================================
-            BREADCRUMB
-            ========================================= */}
-
-        <nav className="products-breadcrumb">
+        <nav className="products-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Home</Link>
           <span>/</span>
           <span>Shop</span>
+          {activeCategoryName && (
+            <>
+              <span>/</span>
+              <span>{activeCategoryName}</span>
+            </>
+          )}
         </nav>
-
-        {/* =========================================
-            HERO
-            ========================================= */}
 
         <section className="products-hero">
           <div className="products-hero-content">
-            <span className="products-eyebrow">
-              NOVACART / SHOP
-            </span>
-
+            <span className="products-eyebrow">NOVACART / SHOP</span>
             <h1>
               Shop everything
               <span> you need.</span>
             </h1>
-
             <p>
               Discover products for everyday life, work,
               and everything in between.
@@ -155,28 +186,19 @@ function ProductsPage() {
           </div>
         </section>
 
-        {/* =========================================
-            SEARCH
-            ========================================= */}
-
         <section className="products-search-section">
-          <form
-            className="products-search"
-            onSubmit={handleSearch}
-          >
-            <span
-              className="products-search-icon"
-              aria-hidden="true"
-            >
+          <form className="products-search" onSubmit={handleSearch}>
+            <span className="products-search-icon" aria-hidden="true">
               ⌕
             </span>
 
             <input
               type="search"
               value={keyword}
-              onChange={(event) =>
+              onChange={(event) => {
                 setKeyword(event.target.value)
-              }
+                if (error) setError('')
+              }}
               placeholder="Search for products..."
               aria-label="Search for products"
             />
@@ -192,115 +214,62 @@ function ProductsPage() {
               </button>
             )}
 
-            <button
-              type="submit"
-              className="products-search-submit"
-            >
+            <button type="submit" className="products-search-submit">
               Search
             </button>
           </form>
         </section>
 
-        {/* =========================================
-            SHOP CONTENT
-            ========================================= */}
-
         <section className="products-shop-layout">
-
-          {/* =======================================
-              SIDEBAR
-              ======================================= */}
-
           <aside className="products-sidebar">
             <div className="products-sidebar-heading">
-              <span>SHOP</span>
+              <span>CATEGORIES</span>
 
-              {search && (
-                <button
-                  type="button"
-                  onClick={clearSearch}
-                >
-                  Clear
+              {(search || categoryId) && (
+                <button type="button" onClick={clearAllFilters}>
+                  Clear all
                 </button>
               )}
             </div>
 
             <div className="products-filter-section">
-              <h3>Browse</h3>
-
-              <div className="products-browse-item active">
+              <button
+                type="button"
+                className={`products-browse-item ${!categoryId ? 'active' : ''}`}
+                onClick={clearCategory}
+              >
                 <span>All products</span>
-                <strong>{totalElements}</strong>
-              </div>
+                {!categoryId && !search && <strong>{totalElements}</strong>}
+              </button>
 
-              <p className="products-filter-note">
-                More shopping filters will be added
-                here as the storefront grows.
-              </p>
-            </div>
-
-            <div className="products-filter-divider" />
-
-            <div className="products-filter-section">
-              <h3>Availability</h3>
-
-              <div className="products-filter-placeholder">
-                <span className="filter-placeholder-icon">
-                  ✓
-                </span>
-
-                <div>
-                  <strong>In stock</strong>
-                  <small>
-                    Availability filtering
-                    coming next
-                  </small>
-                </div>
-              </div>
-            </div>
-
-            <div className="products-filter-divider" />
-
-            <div className="products-filter-section">
-              <h3>Shopping features</h3>
-
-              <div className="products-coming-feature">
-                <span>♡</span>
-                Wishlist
-              </div>
-
-              <div className="products-coming-feature">
-                <span>↔</span>
-                Compare products
-              </div>
-
-              <div className="products-coming-feature">
-                <span>⌁</span>
-                Price filters
-              </div>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`products-browse-item ${
+                    String(cat.id) === String(categoryId) ? 'active' : ''
+                  }`}
+                  onClick={() => selectCategory(cat.id)}
+                >
+                  <span>{cat.name}</span>
+                </button>
+              ))}
             </div>
           </aside>
 
-          {/* =======================================
-              RESULTS
-              ======================================= */}
-
           <div className="products-results">
-
             <div className="products-results-toolbar">
               <div className="products-results-heading">
                 <div>
                   <h2>
                     {search
                       ? `Results for "${search}"`
-                      : 'All products'}
+                      : activeCategoryName || 'All products'}
                   </h2>
 
                   <p>
                     {totalElements}{' '}
-                    {totalElements === 1
-                      ? 'product'
-                      : 'products'}
+                    {totalElements === 1 ? 'product' : 'products'}
                   </p>
                 </div>
 
@@ -314,223 +283,134 @@ function ProductsPage() {
                     <b>×</b>
                   </button>
                 )}
+
+                {categoryId && (
+                  <button
+                    type="button"
+                    className="products-active-search"
+                    onClick={clearCategory}
+                  >
+                    <span>{activeCategoryName}</span>
+                    <b>×</b>
+                  </button>
+                )}
               </div>
 
               <div className="products-sort">
-                <label htmlFor="product-sort">
-                  Sort by
-                </label>
-
-                <select
-                  id="product-sort"
-                  value={sort}
-                  onChange={handleSort}
-                >
-                  <option value="id,desc">
-                    Newest
-                  </option>
-
-                  <option value="name,asc">
-                    Name: A to Z
-                  </option>
-
-                  <option value="price,asc">
-                    Price: Low to High
-                  </option>
-
-                  <option value="price,desc">
-                    Price: High to Low
-                  </option>
+                <label htmlFor="product-sort">Sort by</label>
+                <select id="product-sort" value={sort} onChange={handleSort}>
+                  <option value="id,desc">Newest</option>
+                  <option value="name,asc">Name: A to Z</option>
+                  <option value="price,asc">Price: Low to High</option>
+                  <option value="price,desc">Price: High to Low</option>
                 </select>
               </div>
             </div>
 
-            {/* =====================================
-                ERROR
-                ===================================== */}
-
             {error && (
               <section className="products-state">
-                <div className="products-state-icon">
-                  !
-                </div>
-
-                <h3>
-                  We couldn't load the products
-                </h3>
-
+                <div className="products-state-icon">!</div>
+                <h3>We couldn&apos;t load the products</h3>
                 <p>{error}</p>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch(search)
-                    setPage(page)
-                  }}
-                >
+                <button type="button" onClick={loadProducts}>
                   Try again
                 </button>
               </section>
             )}
 
-            {/* =====================================
-                LOADING
-                ===================================== */}
-
             {loading && !error && (
               <div className="products-grid">
-                {Array.from({ length: 8 }).map(
-                  (_, index) => (
-                    <div
-                      className="product-skeleton"
-                      key={index}
-                    >
-                      <div className="skeleton-image" />
-
-                      <div className="skeleton-content">
-                        <span className="skeleton-small" />
-                        <span className="skeleton-title" />
-                        <span className="skeleton-description" />
-                        <span className="skeleton-description short" />
-                        <span className="skeleton-price" />
-                      </div>
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div className="product-skeleton" key={index}>
+                    <div className="skeleton-image" />
+                    <div className="skeleton-content">
+                      <span className="skeleton-small" />
+                      <span className="skeleton-title" />
+                      <span className="skeleton-description" />
+                      <span className="skeleton-description short" />
+                      <span className="skeleton-price" />
                     </div>
-                  )
-                )}
+                  </div>
+                ))}
               </div>
             )}
 
-            {/* =====================================
-                PRODUCTS
-                ===================================== */}
+            {!loading && !error && products.length > 0 && (
+              <>
+                <div className="products-grid">
+                  {products.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
 
-            {!loading &&
-              !error &&
-              products.length > 0 && (
-                <>
-                  <div className="products-grid">
-                    {products.map((product) => (
-                      <ProductCard
-                        key={product.id}
-                        product={product}
-                      />
-                    ))}
-                  </div>
-
-                  {/* PAGINATION */}
-
-                  {totalPages > 1 && (
-                    <nav
-                      className="products-pagination"
-                      aria-label="Product pagination"
-                    >
-                      <button
-                        type="button"
-                        className="pagination-arrow"
-                        disabled={page === 0}
-                        onClick={() =>
-                          goToPage(page - 1)
-                        }
-                        aria-label="Previous page"
-                      >
-                        ←
-                      </button>
-
-                      {visiblePages.map(
-                        (pageNumber, index) => {
-                          const previousPage =
-                            visiblePages[index - 1]
-
-                          const showGap =
-                            index > 0 &&
-                            pageNumber -
-                              previousPage >
-                              1
-
-                          return (
-                            <span
-                              className="pagination-item"
-                              key={pageNumber}
-                            >
-                              {showGap && (
-                                <span className="pagination-gap">
-                                  …
-                                </span>
-                              )}
-
-                              <button
-                                type="button"
-                                className={
-                                  pageNumber === page
-                                    ? 'active'
-                                    : ''
-                                }
-                                onClick={() =>
-                                  goToPage(pageNumber)
-                                }
-                                aria-label={`Page ${
-                                  pageNumber + 1
-                                }`}
-                                aria-current={
-                                  pageNumber === page
-                                    ? 'page'
-                                    : undefined
-                                }
-                              >
-                                {pageNumber + 1}
-                              </button>
-                            </span>
-                          )
-                        }
-                      )}
-
-                      <button
-                        type="button"
-                        className="pagination-arrow"
-                        disabled={
-                          page === totalPages - 1
-                        }
-                        onClick={() =>
-                          goToPage(page + 1)
-                        }
-                        aria-label="Next page"
-                      >
-                        →
-                      </button>
-                    </nav>
-                  )}
-                </>
-              )}
-
-            {/* =====================================
-                EMPTY
-                ===================================== */}
-
-            {!loading &&
-              !error &&
-              products.length === 0 && (
-                <section className="products-state">
-                  <div className="products-state-icon">
-                    ⌕
-                  </div>
-
-                  <h3>No products found</h3>
-
-                  <p>
-                    We couldn't find products matching
-                    your search. Try another keyword.
-                  </p>
-
-                  {search && (
+                {totalPages > 1 && (
+                  <nav
+                    className="products-pagination"
+                    aria-label="Product pagination"
+                  >
                     <button
                       type="button"
-                      onClick={clearSearch}
+                      className="pagination-arrow"
+                      disabled={page === 0}
+                      onClick={() => goToPage(page - 1)}
+                      aria-label="Previous page"
                     >
-                      View all products
+                      ←
                     </button>
-                  )}
-                </section>
-              )}
+
+                    {visiblePages.map((pageNumber, index) => {
+                      const previousPage = visiblePages[index - 1]
+                      const showGap = index > 0 && pageNumber - previousPage > 1
+
+                      return (
+                        <span className="pagination-item" key={pageNumber}>
+                          {showGap && (
+                            <span className="pagination-gap">…</span>
+                          )}
+
+                          <button
+                            type="button"
+                            className={pageNumber === page ? 'active' : ''}
+                            onClick={() => goToPage(pageNumber)}
+                            aria-label={`Page ${pageNumber + 1}`}
+                            aria-current={pageNumber === page ? 'page' : undefined}
+                          >
+                            {pageNumber + 1}
+                          </button>
+                        </span>
+                      )
+                    })}
+
+                    <button
+                      type="button"
+                      className="pagination-arrow"
+                      disabled={page === totalPages - 1}
+                      onClick={() => goToPage(page + 1)}
+                      aria-label="Next page"
+                    >
+                      →
+                    </button>
+                  </nav>
+                )}
+              </>
+            )}
+
+            {!loading && !error && products.length === 0 && (
+              <section className="products-state">
+                <div className="products-state-icon">⌕</div>
+                <h3>No products found</h3>
+                <p>
+                  We couldn&apos;t find products matching your filter. Try
+                  another keyword or clear filters.
+                </p>
+
+                {(search || categoryId) && (
+                  <button type="button" onClick={clearAllFilters}>
+                    View all products
+                  </button>
+                )}
+              </section>
+            )}
           </div>
         </section>
       </div>
