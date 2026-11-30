@@ -57,7 +57,7 @@ class UserControllerIntegrationTest {
                                         }
                                         """)
                 )
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.username", is("testuser")))
                 .andExpect(jsonPath("$.email", is("testuser@example.com")))
@@ -82,7 +82,7 @@ class UserControllerIntegrationTest {
                                         }
                                         """)
                 )
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         User savedUser =
                 userRepository.findByUsername("testuser")
@@ -108,7 +108,7 @@ class UserControllerIntegrationTest {
                                         }
                                         """)
                 )
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         User savedUser =
                 userRepository.findByUsername("testuser")
@@ -334,6 +334,6 @@ class UserControllerIntegrationTest {
                                         }
                                         """)
                 )
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
     }
 }

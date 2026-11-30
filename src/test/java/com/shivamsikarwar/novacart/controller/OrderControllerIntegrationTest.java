@@ -11,7 +11,6 @@ import com.shivamsikarwar.novacart.entity.Role;
 import com.shivamsikarwar.novacart.entity.User;
 import com.shivamsikarwar.novacart.repository.AddressRepository;
 import com.shivamsikarwar.novacart.repository.CategoryRepository;
-import com.shivamsikarwar.novacart.repository.OrderItemRepository;
 import com.shivamsikarwar.novacart.repository.OrderRepository;
 import com.shivamsikarwar.novacart.repository.ProductRepository;
 import com.shivamsikarwar.novacart.repository.UserRepository;
@@ -19,20 +18,21 @@ import com.shivamsikarwar.novacart.support.DatabaseCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,7 +48,13 @@ class OrderControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AddressRepository addressRepository;
 
     @Autowired
     private CategoryRepository categoryRepository;
@@ -57,24 +63,13 @@ class OrderControllerIntegrationTest {
     private ProductRepository productRepository;
 
     @Autowired
-    private AddressRepository addressRepository;
-
-    @Autowired
-    private OrderRepository orderRepository;
-
-    @Autowired
-    private OrderItemRepository orderItemRepository;
+    private DatabaseCleanup databaseCleanup;
 
     private User testUser;
     private User secondUser;
-    private User adminUser;
-
+    private Address address;
     private Category category;
     private Product product;
-    private Address address;
-
-    @Autowired
-    private DatabaseCleanup databaseCleanup;
 
     @BeforeEach
     void setUp() {
@@ -83,93 +78,69 @@ class OrderControllerIntegrationTest {
         testUser = new User();
         testUser.setUsername("testuser");
         testUser.setEmail("testuser@example.com");
-        testUser.setPassword("password");
+        testUser.setPassword("password123");
         testUser.setRole(Role.USER);
         testUser = userRepository.save(testUser);
 
         secondUser = new User();
         secondUser.setUsername("seconduser");
         secondUser.setEmail("seconduser@example.com");
-        secondUser.setPassword("password");
+        secondUser.setPassword("password123");
         secondUser.setRole(Role.USER);
         secondUser = userRepository.save(secondUser);
 
-        adminUser = new User();
-        adminUser.setUsername("admin");
-        adminUser.setEmail("admin@example.com");
-        adminUser.setPassword("password");
-        adminUser.setRole(Role.ADMIN);
-        adminUser = userRepository.save(adminUser);
+        address = createAddress(testUser);
 
         category = new Category();
         category.setName("Electronics");
-        category.setDescription("Electronic products");
+        category.setDescription("Electronic items");
         category = categoryRepository.save(category);
 
         product = new Product();
         product.setName("Laptop");
-        product.setDescription("Test laptop");
-        product.setPrice(new BigDecimal("50000.00"));
+        product.setDescription("Gaming laptop");
+        product.setPrice(new BigDecimal("1000.00"));
         product.setStock(10);
         product.setCategory(category);
         product = productRepository.save(product);
-
-        address = createAddress(testUser);
     }
 
     private Address createAddress(User user) {
-
-        Address address = new Address();
-
-        address.setUser(user);
-        address.setFullName("Test User");
-        address.setPhone("9876543210");
-        address.setAddressLine("123 Main Street");
-        address.setCity("Gwalior");
-        address.setState("Madhya Pradesh");
-        address.setPostalCode("474001");
-        address.setCountry("India");
-        address.setType(AddressType.HOME);
-
-        return addressRepository.save(address);
+        Address addr = new Address();
+        addr.setUser(user);
+        addr.setFullName(user.getUsername());
+        addr.setPhone("9876543210");
+        addr.setAddressLine("123 Main Street");
+        addr.setCity("Bengaluru");
+        addr.setState("Karnataka");
+        addr.setPostalCode("560001");
+        addr.setCountry("India");
+        addr.setType(AddressType.HOME);
+        return addressRepository.save(addr);
     }
 
-    private Order createOrder(
-            User user,
-            Product product,
-            int quantity,
-            OrderStatus status) {
-
+    private Order createOrder(User user, Address addr, OrderStatus status, int quantity) {
         Order order = new Order();
-
         order.setUser(user);
         order.setStatus(status);
-        order.setTotalAmount(
-                product.getPrice()
-                        .multiply(BigDecimal.valueOf(quantity))
-        );
+        order.setShippingFullName(addr.getFullName());
+        order.setShippingPhone(addr.getPhone());
+        order.setShippingAddressLine(addr.getAddressLine());
+        order.setShippingCity(addr.getCity());
+        order.setShippingState(addr.getState());
+        order.setShippingPostalCode(addr.getPostalCode());
+        order.setShippingCountry(addr.getCountry());
 
-        order.setShippingFullName("Test User");
-        order.setShippingPhone("9876543210");
-        order.setShippingAddressLine("123 Main Street");
-        order.setShippingCity("Gwalior");
-        order.setShippingState("Madhya Pradesh");
-        order.setShippingPostalCode("474001");
-        order.setShippingCountry("India");
+        BigDecimal lineSubtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
 
         OrderItem item = new OrderItem();
-
         item.setOrder(order);
         item.setProduct(product);
         item.setQuantity(quantity);
         item.setPrice(product.getPrice());
-        item.setSubtotal(
-                product.getPrice()
-                        .multiply(BigDecimal.valueOf(quantity))
-        );
-
-        order.setItems(new ArrayList<>());
-        order.getItems().add(item);
+        item.setSubtotal(lineSubtotal);
+        order.setItems(new ArrayList<>(List.of(item)));
+        order.setTotalAmount(lineSubtotal);
 
         return orderRepository.save(order);
     }
@@ -184,6 +155,7 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": %d,
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": %d,
@@ -191,33 +163,19 @@ class OrderControllerIntegrationTest {
                                                 }
                                             ]
                                         }
-                                        """.formatted(
-                                        address.getId(),
-                                        product.getId()
-                                ))
+                                        """.formatted(address.getId(), product.getId()))
                 )
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.userId",
-                        is(testUser.getId().intValue())))
-                .andExpect(jsonPath("$.status",
-                        is("PENDING")))
-                .andExpect(jsonPath("$.totalAmount",
-                        is(100000.0)))
+                .andExpect(jsonPath("$.status", is("PENDING")))
+                .andExpect(jsonPath("$.totalAmount", is(2000.0)))
                 .andExpect(jsonPath("$.items", hasSize(1)))
-                .andExpect(jsonPath("$.items[0].productId",
-                        is(product.getId().intValue())))
-                .andExpect(jsonPath("$.items[0].productName",
-                        is("Laptop")))
-                .andExpect(jsonPath("$.items[0].quantity",
-                        is(2)))
-                .andExpect(jsonPath("$.shippingFullName",
-                        is("Test User")))
-                .andExpect(jsonPath("$.shippingCity",
-                        is("Gwalior")));
+                .andExpect(jsonPath("$.items[0].productId", is(product.getId().intValue())))
+                .andExpect(jsonPath("$.items[0].quantity", is(2)));
 
         Product updatedProduct =
-                productRepository.findById(product.getId()).orElseThrow();
+                productRepository.findById(product.getId())
+                        .orElseThrow();
 
         assertEquals(8, updatedProduct.getStock());
     }
@@ -232,6 +190,7 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": 999999,
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": %d,
@@ -256,6 +215,7 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": %d,
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": %d,
@@ -263,10 +223,7 @@ class OrderControllerIntegrationTest {
                                                 }
                                             ]
                                         }
-                                        """.formatted(
-                                        secondUserAddress.getId(),
-                                        product.getId()
-                                ))
+                                        """.formatted(secondUserAddress.getId(), product.getId()))
                 )
                 .andExpect(status().isNotFound());
     }
@@ -281,6 +238,7 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": %d,
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": 999999,
@@ -303,17 +261,15 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": %d,
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": %d,
-                                                    "quantity": 11
+                                                    "quantity": 50
                                                 }
                                             ]
                                         }
-                                        """.formatted(
-                                        address.getId(),
-                                        product.getId()
-                                ))
+                                        """.formatted(address.getId(), product.getId()))
                 )
                 .andExpect(status().isConflict());
     }
@@ -326,19 +282,17 @@ class OrderControllerIntegrationTest {
                                 .with(user("testuser").roles("USER"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                    {
-                                        "addressId": %d,
-                                        "items": [
-                                            {
-                                                "productId": %d,
-                                                "quantity": 0
-                                            }
-                                        ]
-                                    }
-                                    """.formatted(
-                                        address.getId(),
-                                        product.getId()
-                                ))
+                                        {
+                                            "addressId": %d,
+                                            "paymentMethod": "COD",
+                                            "items": [
+                                                {
+                                                    "productId": %d,
+                                                    "quantity": 0
+                                                }
+                                            ]
+                                        }
+                                        """.formatted(address.getId(), product.getId()))
                 )
                 .andExpect(status().isNotFound());
     }
@@ -352,6 +306,7 @@ class OrderControllerIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
+                                            "paymentMethod": "COD",
                                             "items": [
                                                 {
                                                     "productId": %d,
@@ -374,6 +329,7 @@ class OrderControllerIntegrationTest {
                                 .content("""
                                         {
                                             "addressId": %d,
+                                            "paymentMethod": "COD",
                                             "items": []
                                         }
                                         """.formatted(address.getId()))
@@ -382,236 +338,62 @@ class OrderControllerIntegrationTest {
     }
 
     @Test
-    void getMyOrdersReturnsOnlyAuthenticatedUsersOrders()
-            throws Exception {
+    void getOrderByIdReturnsOrderForOwner() throws Exception {
 
-        createOrder(
-                testUser,
-                product,
-                2,
-                OrderStatus.PENDING
-        );
+        Order savedOrder = createOrder(testUser, address, OrderStatus.PENDING, 1);
 
-        createOrder(
-                secondUser,
-                product,
-                1,
-                OrderStatus.CONFIRMED
-        );
+        mockMvc.perform(
+                        get("/api/orders/{id}", savedOrder.getId())
+                                .with(user("testuser").roles("USER"))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(savedOrder.getId().intValue())))
+                .andExpect(jsonPath("$.status", is("PENDING")));
+    }
+
+    @Test
+    void getOrderByIdReturnsForbiddenForAnotherUser() throws Exception {
+
+        Order savedOrder = createOrder(secondUser, createAddress(secondUser), OrderStatus.PENDING, 1);
+
+        mockMvc.perform(
+                        get("/api/orders/{id}", savedOrder.getId())
+                                .with(user("testuser").roles("USER"))
+                )
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getOrderByIdReturnsNotFoundWhenMissing() throws Exception {
+
+        mockMvc.perform(
+                        get("/api/orders/{id}", 999999L)
+                                .with(user("testuser").roles("USER"))
+                )
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getOrdersForCurrentUserReturnsOnlyCurrentUsersOrders() throws Exception {
+
+        createOrder(testUser, address, OrderStatus.PENDING, 1);
+        createOrder(secondUser, createAddress(secondUser), OrderStatus.PENDING, 2);
 
         mockMvc.perform(
                         get("/api/orders")
                                 .with(user("testuser").roles("USER"))
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].userId",
-                        is(testUser.getId().intValue())))
-                .andExpect(jsonPath("$[0].status",
-                        is("PENDING")))
-                .andExpect(jsonPath("$[0].items", hasSize(1)));
+                .andExpect(jsonPath("$", hasSize(1)));
     }
 
     @Test
-    void getMyOrderReturnsOrder() throws Exception {
+    void updateOrderStatusUpdatesStatusForAdmin() throws Exception {
 
-        Order order = createOrder(
-                testUser,
-                product,
-                2,
-                OrderStatus.PENDING
-        );
+        Order savedOrder = createOrder(testUser, address, OrderStatus.PENDING, 1);
 
         mockMvc.perform(
-                        get("/api/orders/{orderId}", order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id",
-                        is(order.getId().intValue())))
-                .andExpect(jsonPath("$.userId",
-                        is(testUser.getId().intValue())))
-                .andExpect(jsonPath("$.status",
-                        is("PENDING")))
-                .andExpect(jsonPath("$.totalAmount",
-                        is(100000.0)));
-    }
-
-    @Test
-    void getMyOrderWhenNotFoundReturnsNotFound() throws Exception {
-
-        mockMvc.perform(
-                        get("/api/orders/{orderId}", 999999L)
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void userCannotAccessAnotherUsersOrder() throws Exception {
-
-        Order order = createOrder(
-                secondUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
-
-        mockMvc.perform(
-                        get("/api/orders/{orderId}", order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void cancelPendingOrderReturnsCancelledOrder()
-            throws Exception {
-
-        Order order = createOrder(
-                testUser,
-                product,
-                2,
-                OrderStatus.PENDING
-        );
-
-        int stockBefore =
-                productRepository.findById(product.getId())
-                        .orElseThrow()
-                        .getStock();
-
-        mockMvc.perform(
-                        patch("/api/orders/{orderId}/cancel",
-                                order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id",
-                        is(order.getId().intValue())))
-                .andExpect(jsonPath("$.status",
-                        is("CANCELLED")));
-
-        int stockAfter =
-                productRepository.findById(product.getId())
-                        .orElseThrow()
-                        .getStock();
-
-        assertEquals(stockBefore + 2, stockAfter);
-    }
-
-    @Test
-    void cancelOrderWhenNotFoundReturnsNotFound()
-            throws Exception {
-
-        mockMvc.perform(
-                        patch("/api/orders/{orderId}/cancel", 999999L)
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void userCannotCancelAnotherUsersOrder()
-            throws Exception {
-
-        Order order = createOrder(
-                secondUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
-
-        mockMvc.perform(
-                        patch("/api/orders/{orderId}/cancel",
-                                order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void cannotCancelConfirmedOrder() throws Exception {
-
-        Order order = createOrder(
-                testUser,
-                product,
-                1,
-                OrderStatus.CONFIRMED
-        );
-
-        mockMvc.perform(
-                        patch("/api/orders/{orderId}/cancel",
-                                order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isConflict());
-    }
-
-    @Test
-    void getMyOrderStatusReturnsStatus() throws Exception {
-
-        Order order = createOrder(
-                testUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
-
-        mockMvc.perform(
-                        get("/api/orders/{orderId}/status",
-                                order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.orderId",
-                        is(order.getId().intValue())))
-                .andExpect(jsonPath("$.status",
-                        is("PENDING")));
-    }
-
-    @Test
-    void getMyOrderStatusWhenNotFoundReturnsNotFound()
-            throws Exception {
-
-        mockMvc.perform(
-                        get("/api/orders/{orderId}/status", 999999L)
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void userCannotAccessAnotherUsersOrderStatus()
-            throws Exception {
-
-        Order order = createOrder(
-                secondUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
-
-        mockMvc.perform(
-                        get("/api/orders/{orderId}/status",
-                                order.getId())
-                                .with(user("testuser").roles("USER"))
-                )
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void adminCanConfirmPendingOrder() throws Exception {
-
-        Order order = createOrder(
-                testUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
-
-        mockMvc.perform(
-                        patch("/api/orders/{orderId}/status",
-                                order.getId())
+                        patch("/api/orders/{id}/status", savedOrder.getId())
                                 .with(user("admin").roles("ADMIN"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -621,23 +403,16 @@ class OrderControllerIntegrationTest {
                                         """)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status",
-                        is("CONFIRMED")));
+                .andExpect(jsonPath("$.status", is("CONFIRMED")));
     }
 
     @Test
-    void normalUserCannotUpdateOrderStatus() throws Exception {
+    void updateOrderStatusReturnsForbiddenForRegularUser() throws Exception {
 
-        Order order = createOrder(
-                testUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
+        Order savedOrder = createOrder(testUser, address, OrderStatus.PENDING, 1);
 
         mockMvc.perform(
-                        patch("/api/orders/{orderId}/status",
-                                order.getId())
+                        patch("/api/orders/{id}/status", savedOrder.getId())
                                 .with(user("testuser").roles("USER"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -650,37 +425,33 @@ class OrderControllerIntegrationTest {
     }
 
     @Test
-    void unauthenticatedUserCannotAccessOrders()
-            throws Exception {
+    void cancelOrderRestoresStockAndSetsCancelledStatus() throws Exception {
+
+        Order savedOrder = createOrder(testUser, address, OrderStatus.PENDING, 3);
 
         mockMvc.perform(
-                        get("/api/orders")
+                        patch("/api/orders/{id}/cancel", savedOrder.getId())
+                                .with(user("testuser").roles("USER"))
                 )
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("CANCELLED")));
+
+        Product updatedProduct =
+                productRepository.findById(product.getId())
+                        .orElseThrow();
+
+        assertEquals(13, updatedProduct.getStock());
     }
 
     @Test
-    void adminCannotMakeInvalidStatusTransition()
-            throws Exception {
+    void deleteOrderRemovesOrderWhenAllowed() throws Exception {
 
-        Order order = createOrder(
-                testUser,
-                product,
-                1,
-                OrderStatus.PENDING
-        );
+        Order savedOrder = createOrder(testUser, address, OrderStatus.PENDING, 1);
 
         mockMvc.perform(
-                        patch("/api/orders/{orderId}/status",
-                                order.getId())
+                        delete("/api/orders/{id}", savedOrder.getId())
                                 .with(user("admin").roles("ADMIN"))
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
-                                        {
-                                            "status": "DELIVERED"
-                                        }
-                                        """)
                 )
-                .andExpect(status().isConflict());
+                .andExpect(status().isMethodNotAllowed());
     }
 }

@@ -130,6 +130,7 @@ class CategoryControllerIntegrationTest {
 
     @Test
     void createCategoryWithNameTooLongReturnsBadRequest() throws Exception {
+        String tooLongName = "a".repeat(101);
 
         mockMvc.perform(
                         post("/api/categories")
@@ -137,10 +138,10 @@ class CategoryControllerIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
-                                            "name": "This category name is definitely longer than fifty characters",
+                                            "name": "%s",
                                             "description": "Invalid category"
                                         }
-                                        """)
+                                        """.formatted(tooLongName))
                 )
                 .andExpect(status().isBadRequest());
     }

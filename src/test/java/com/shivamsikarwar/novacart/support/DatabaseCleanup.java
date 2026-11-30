@@ -9,12 +9,14 @@ import com.shivamsikarwar.novacart.repository.OrderRepository;
 import com.shivamsikarwar.novacart.repository.PaymentRepository;
 import com.shivamsikarwar.novacart.repository.ProductRepository;
 import com.shivamsikarwar.novacart.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class DatabaseCleanup {
 
+    private final EntityManager entityManager;
     private final PaymentRepository paymentRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderRepository orderRepository;
@@ -26,6 +28,7 @@ public class DatabaseCleanup {
     private final UserRepository userRepository;
 
     public DatabaseCleanup(
+            EntityManager entityManager,
             PaymentRepository paymentRepository,
             OrderItemRepository orderItemRepository,
             OrderRepository orderRepository,
@@ -36,6 +39,7 @@ public class DatabaseCleanup {
             CategoryRepository categoryRepository,
             UserRepository userRepository) {
 
+        this.entityManager = entityManager;
         this.paymentRepository = paymentRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderRepository = orderRepository;
@@ -62,6 +66,7 @@ public class DatabaseCleanup {
         productRepository.deleteAll();
         categoryRepository.deleteAll();
 
+        entityManager.createNativeQuery("DELETE FROM user_profiles").executeUpdate();
         userRepository.deleteAll();
     }
 }

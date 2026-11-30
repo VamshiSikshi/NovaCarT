@@ -8,17 +8,18 @@ import com.shivamsikarwar.novacart.support.DatabaseCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.not;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -57,16 +58,16 @@ class AuthControllerIntegrationTest {
     void loginWithValidCredentialsReturnsJwt() throws Exception {
 
         mockMvc.perform(
-                post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
-                                    "username": "testuser",
+                                    "identifier": "testuser",
                                     "password": "password123"
                                 }
                                 """)
-        )
-        .andExpect(status().isOk())
+                )
+                .andExpect(status().isOk())
                 .andExpect(content().string(not(emptyString())));
     }
 
@@ -74,61 +75,61 @@ class AuthControllerIntegrationTest {
     void loginWithWrongPasswordReturnsUnauthorized() throws Exception {
 
         mockMvc.perform(
-                post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
-                                    "username": "testuser",
+                                    "identifier": "testuser",
                                     "password": "wrongpassword"
                                 }
                                 """)
-        )
-        .andExpect(status().isUnauthorized());
+                )
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void loginWithUnknownUsernameReturnsUnauthorized() throws Exception {
 
         mockMvc.perform(
-                post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
-                                    "username": "unknownuser",
+                                    "identifier": "unknownuser",
                                     "password": "password123"
                                 }
                                 """)
-        )
-        .andExpect(status().isUnauthorized());
+                )
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void loginWithMissingUsernameReturnsBadRequest() throws Exception {
 
         mockMvc.perform(
-                post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
                                     "password": "password123"
                                 }
                                 """)
-        )
-        .andExpect(status().isBadRequest());
+                )
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void loginWithMissingPasswordReturnsBadRequest() throws Exception {
 
         mockMvc.perform(
-                post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
-                                    "username": "testuser"
+                                    "identifier": "testuser"
                                 }
                                 """)
-        )
-        .andExpect(status().isBadRequest());
+                )
+                .andExpect(status().isBadRequest());
     }
 }

@@ -10,17 +10,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import java.math.BigDecimal;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -28,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -56,6 +55,7 @@ class ProductControllerIntegrationTest {
 
         category = new Category();
         category.setName("Electronics");
+        category.setSlug("electronics");
         category.setDescription("Electronic products");
 
         category = categoryRepository.save(category);
@@ -70,6 +70,7 @@ class ProductControllerIntegrationTest {
 
         product.setName(name);
         product.setDescription(name + " description");
+        product.setOriginalPrice(price);
         product.setPrice(price);
         product.setStock(stock);
         product.setImageUrl("image.jpg");
@@ -139,6 +140,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Monitor",
                                             "description": "4K monitor",
+                                            "originalPrice": 28000.00,
                                             "price": 25000.00,
                                             "stock": 15,
                                             "imageUrl": "monitor.jpg",
@@ -149,6 +151,7 @@ class ProductControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.name", is("Monitor")))
+                .andExpect(jsonPath("$.originalPrice", is(28000.0)))
                 .andExpect(jsonPath("$.price", is(25000.0)))
                 .andExpect(jsonPath("$.stock", is(15)))
                 .andExpect(jsonPath("$.categoryId", is(category.getId().intValue())))
@@ -166,6 +169,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Monitor",
                                             "description": "4K monitor",
+                                            "originalPrice": 28000.00,
                                             "price": 25000.00,
                                             "stock": 15,
                                             "imageUrl": "monitor.jpg",
@@ -187,6 +191,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Monitor",
                                             "description": "4K monitor",
+                                            "originalPrice": 25000.00,
                                             "price": 0,
                                             "stock": 15,
                                             "categoryId": %d
@@ -207,6 +212,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Monitor",
                                             "description": "4K monitor",
+                                            "originalPrice": 25000.00,
                                             "price": 25000.00,
                                             "stock": -1,
                                             "categoryId": %d
@@ -227,6 +233,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Monitor",
                                             "description": "4K monitor",
+                                            "originalPrice": 25000.00,
                                             "price": 25000.00,
                                             "stock": 15,
                                             "categoryId": 999999
@@ -253,6 +260,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Updated Product",
                                             "description": "Updated description",
+                                            "originalPrice": 18000.00,
                                             "price": 15000.00,
                                             "stock": 25,
                                             "imageUrl": "updated.jpg",
@@ -263,6 +271,7 @@ class ProductControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id", is(product.getId().intValue())))
                 .andExpect(jsonPath("$.name", is("Updated Product")))
+                .andExpect(jsonPath("$.originalPrice", is(18000.0)))
                 .andExpect(jsonPath("$.price", is(15000.0)))
                 .andExpect(jsonPath("$.stock", is(25)));
     }
@@ -284,6 +293,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Updated Product",
                                             "description": "Updated description",
+                                            "originalPrice": 15000.00,
                                             "price": 15000.00,
                                             "stock": 25,
                                             "categoryId": %d
@@ -304,6 +314,7 @@ class ProductControllerIntegrationTest {
                                         {
                                             "name": "Updated Product",
                                             "description": "Updated description",
+                                            "originalPrice": 15000.00,
                                             "price": 15000.00,
                                             "stock": 25,
                                             "categoryId": %d

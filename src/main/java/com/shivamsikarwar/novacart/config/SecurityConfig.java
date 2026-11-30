@@ -6,6 +6,7 @@ import com.shivamsikarwar.novacart.security.JwtAuthenticationFilter;
 import com.shivamsikarwar.novacart.service.CustomUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -81,18 +82,14 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
+                                "/api/health",
+                                "/actuator/health",
                                 "/api/auth/login",
-                                "/api/auth/register",
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
-
-                        .requestMatchers(
-                                org.springframework.http.HttpMethod.GET,
-                                "/api/products/**",
-                                "/api/categories/**"
-                        ).permitAll()
-
+                        .requestMatchers(HttpMethod.POST, "/api/users").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").permitAll()
                         .anyRequest().authenticated()
                 )
 

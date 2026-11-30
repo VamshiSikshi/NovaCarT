@@ -2,16 +2,16 @@ package com.shivamsikarwar.novacart.service;
 
 import com.shivamsikarwar.novacart.entity.PasswordResetToken;
 import com.shivamsikarwar.novacart.entity.User;
+import com.shivamsikarwar.novacart.exception.EmailNotFoundException;
 import com.shivamsikarwar.novacart.exception.InvalidPasswordException;
+import com.shivamsikarwar.novacart.exception.InvalidPasswordResetTokenException;
 import com.shivamsikarwar.novacart.exception.ResourceNotFoundException;
 import com.shivamsikarwar.novacart.repository.PasswordResetTokenRepository;
 import com.shivamsikarwar.novacart.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.shivamsikarwar.novacart.exception.InvalidPasswordResetTokenException;
-import com.shivamsikarwar.novacart.exception.EmailNotFoundException;
-
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -26,6 +26,7 @@ public class AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final String frontendUrl;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -33,12 +34,14 @@ public class AuthService {
             UserRepository userRepository,
             PasswordResetTokenRepository passwordResetTokenRepository,
             PasswordEncoder passwordEncoder,
-            EmailService emailService) {
+            EmailService emailService,
+            @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl) {
 
         this.userRepository = userRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
-        this.passwordEncoder=passwordEncoder;
-        this.emailService=emailService;
+        this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
+        this.frontendUrl = frontendUrl;
     }
 
     @Transactional
@@ -67,8 +70,7 @@ public class AuthService {
 
         passwordResetTokenRepository.save(resetToken);
 
-        String resetLink =
-                "http://localhost:5173/reset-password?token=" + token;
+        String resetLink = frontendUrl + "/reset-password?token=" + token;
 
         emailService.sendPasswordResetEmail(
                 user.getEmail(),

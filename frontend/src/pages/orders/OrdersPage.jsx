@@ -12,11 +12,10 @@ function OrdersPage() {
     const loadOrders = async () => {
       try {
         const response = await api.get('/api/orders')
-        setOrders(response.data)
-      } catch (error) {
+        setOrders(Array.isArray(response.data) ? response.data : [])
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Failed to load orders.'
+          err.response?.data?.message || 'Failed to load orders.'
         )
       } finally {
         setLoading(false)
@@ -47,8 +46,7 @@ function OrdersPage() {
   }
 
   const getStatusClass = (status) => {
-    const normalizedStatus = String(status || '')
-      .toLowerCase()
+    const normalizedStatus = String(status || '').toLowerCase()
 
     if (normalizedStatus === 'delivered') {
       return 'delivered'
@@ -90,7 +88,7 @@ function OrdersPage() {
             <div className="orders-error-icon">!</div>
 
             <div>
-              <h2>We couldn't load your orders</h2>
+              <h2>We couldn&apos;t load your orders</h2>
               <p>{error}</p>
             </div>
           </div>
@@ -102,31 +100,24 @@ function OrdersPage() {
   return (
     <main className="orders-page">
       <div className="orders-container">
-
         {/* HERO */}
         <section className="orders-hero">
           <div>
-            <p className="orders-eyebrow">
-              NOVACART / ORDERS
-            </p>
+            <p className="orders-eyebrow">NOVACART / ORDERS</p>
 
             <h1>
               Your orders<span>.</span>
             </h1>
 
             <p className="orders-hero-description">
-              Track your purchases and review your
-              previous orders in one place.
+              Track your purchases and review your previous orders in one
+              place.
             </p>
           </div>
 
           <div className="orders-count">
             <strong>{orders.length}</strong>
-            <span>
-              {orders.length === 1
-                ? 'order'
-                : 'orders'}
-            </span>
+            <span>{orders.length === 1 ? 'order' : 'orders'}</span>
           </div>
         </section>
 
@@ -136,24 +127,17 @@ function OrdersPage() {
               <span>↗</span>
             </div>
 
-            <p className="orders-eyebrow">
-              YOUR ORDER HISTORY
-            </p>
+            <p className="orders-eyebrow">YOUR ORDER HISTORY</p>
 
-            <h2>
-              Nothing here yet.
-            </h2>
+            <h2>Nothing here yet.</h2>
 
             <p>
-              Once you place an order, it will appear
-              here so you can easily track it.
+              Once you place an order, it will appear here so you can easily
+              track it.
             </p>
 
-            <Link
-              to="/products"
-              className="orders-primary-button"
-            >
-              Start shopping
+            <Link to="/products" className="orders-primary-button">
+              <span>Start shopping</span>
               <span>→</span>
             </Link>
           </section>
@@ -164,19 +148,13 @@ function OrdersPage() {
               <div>
                 <h2>Order history</h2>
                 <p>
-                  {orders.length}{' '}
-                  {orders.length === 1
-                    ? 'order'
-                    : 'orders'}{' '}
+                  {orders.length} {orders.length === 1 ? 'order' : 'orders'}{' '}
                   placed
                 </p>
               </div>
 
-              <Link
-                to="/products"
-                className="orders-continue-link"
-              >
-                Continue shopping
+              <Link to="/products" className="orders-continue-link">
+                <span>Continue shopping</span>
                 <span>→</span>
               </Link>
             </div>
@@ -184,20 +162,11 @@ function OrdersPage() {
             {/* ORDERS */}
             <section className="orders-list">
               {orders.map((order) => (
-                <article
-                  className="order-card"
-                  key={order.id}
-                >
+                <article className="order-card" key={order.id}>
                   <div className="order-card-top">
-
                     <div className="order-identity">
-                      <p className="order-label">
-                        ORDER
-                      </p>
-
-                      <h3>
-                        #{order.id}
-                      </h3>
+                      <p className="order-label">ORDER</p>
+                      <h3>#{order.id}</h3>
                     </div>
 
                     <span
@@ -213,26 +182,15 @@ function OrdersPage() {
                   <div className="order-card-divider" />
 
                   <div className="order-card-info">
-
                     <div className="order-info-item">
-                      <span className="order-info-label">
-                        Placed on
-                      </span>
-
-                      <strong>
-                        {formatDate(order.createdAt)}
-                      </strong>
+                      <span className="order-info-label">Placed on</span>
+                      <strong>{formatDate(order.createdAt)}</strong>
                     </div>
 
                     <div className="order-info-item">
-                      <span className="order-info-label">
-                        Total
-                      </span>
-
+                      <span className="order-info-label">Total</span>
                       <strong className="order-total">
-                        ₹{formatCurrency(
-                          order.totalAmount
-                        )}
+                        ₹{formatCurrency(order.totalAmount)}
                       </strong>
                     </div>
 
@@ -241,11 +199,10 @@ function OrdersPage() {
                         to={`/orders/${order.id}`}
                         className="order-view-button"
                       >
-                        View order
+                        <span>View order</span>
                         <span>→</span>
                       </Link>
                     </div>
-
                   </div>
                 </article>
               ))}
@@ -254,10 +211,7 @@ function OrdersPage() {
             {/* BOTTOM PROMO */}
             <section className="orders-explore">
               <div>
-                <p className="orders-eyebrow">
-                  KEEP EXPLORING
-                </p>
-
+                <p className="orders-eyebrow">KEEP EXPLORING</p>
                 <h2>
                   Looking for something
                   <br />
@@ -265,11 +219,8 @@ function OrdersPage() {
                 </h2>
               </div>
 
-              <Link
-                to="/products"
-                className="orders-explore-button"
-              >
-                Browse products
+              <Link to="/products" className="orders-explore-button">
+                <span>Browse products</span>
                 <span>→</span>
               </Link>
             </section>

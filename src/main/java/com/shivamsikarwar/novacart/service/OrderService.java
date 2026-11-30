@@ -5,20 +5,26 @@ import com.shivamsikarwar.novacart.entity.*;
 import com.shivamsikarwar.novacart.exception.AuthenticatedUserNotFoundException;
 import com.shivamsikarwar.novacart.exception.InsufficientStockException;
 import com.shivamsikarwar.novacart.exception.InvalidOrderStatusException;
+import com.shivamsikarwar.novacart.exception.InvalidPaymentException;
 import com.shivamsikarwar.novacart.exception.ResourceNotFoundException;
 import com.shivamsikarwar.novacart.repository.AddressRepository;
 import com.shivamsikarwar.novacart.repository.CartRepository;
 import com.shivamsikarwar.novacart.repository.OrderRepository;
+import com.shivamsikarwar.novacart.repository.PaymentRepository;
 import com.shivamsikarwar.novacart.repository.ProductRepository;
 import com.shivamsikarwar.novacart.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +35,8 @@ public class OrderService {
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final CartRepository cartRepository;
-
+    private final PaymentRepository paymentRepository;
+    private final CacheManager cacheManager;
 
     // =========================
     // CREATE ORDER
@@ -44,6 +51,12 @@ public class OrderService {
 
             throw new ResourceNotFoundException(
                     "Order must contain at least one item"
+            );
+        }
+
+        if (request.getPaymentMethod() != PaymentMethod.COD) {
+            throw new InvalidPaymentException(
+                    "Currently, only Cash on Delivery (COD) is supported"
             );
         }
 
@@ -75,12 +88,19 @@ public class OrderService {
         order.setShippingCountry(address.getCountry());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
+        Set<Long> seenProductIds = new HashSet<>();
 
         for (OrderItemRequestDto itemRequest : request.getItems()) {
 
             if (itemRequest.getProductId() == null) {
                 throw new ResourceNotFoundException(
                         "Product ID cannot be null"
+                );
+            }
+
+            if (!seenProductIds.add(itemRequest.getProductId())) {
+                throw new IllegalArgumentException(
+                        "Duplicate product in order: " + itemRequest.getProductId()
                 );
             }
 
@@ -128,14 +148,24 @@ public class OrderService {
             totalAmount = totalAmount.add(subtotal);
 
             product.setStock(
-                    product.getStock()
-                            - itemRequest.getQuantity()
+                    product.getStock() - itemRequest.getQuantity()
             );
+
+            evictProductCache(product.getId());
         }
 
         order.setTotalAmount(totalAmount);
 
         Order savedOrder = orderRepository.save(order);
+
+        Payment payment = new Payment();
+
+        payment.setOrder(savedOrder);
+        payment.setAmount(savedOrder.getTotalAmount());
+        payment.setMethod(PaymentMethod.COD);
+        payment.setStatus(PaymentStatus.PENDING);
+
+        paymentRepository.save(payment);
 
         cartRepository.findByUserId(user.getId())
                 .ifPresent(cart -> {
@@ -145,7 +175,6 @@ public class OrderService {
 
         return mapToResponse(savedOrder);
     }
-
 
     // =========================
     // GET MY ORDERS
@@ -162,7 +191,6 @@ public class OrderService {
                 .map(this::mapToResponse)
                 .toList();
     }
-
 
     // =========================
     // GET MY SINGLE ORDER
@@ -183,7 +211,6 @@ public class OrderService {
 
         return mapToResponse(order);
     }
-
 
     // =========================
     // GET AUTHENTICATED USER
@@ -248,6 +275,10 @@ public class OrderService {
             OrderStatus currentStatus,
             OrderStatus newStatus) {
 
+        if (newStatus == null) {
+            return false;
+        }
+
         return switch (currentStatus) {
 
             case PENDING ->
@@ -293,9 +324,18 @@ public class OrderService {
             product.setStock(
                     product.getStock() + item.getQuantity()
             );
+
+            evictProductCache(product.getId());
         }
 
         order.setStatus(OrderStatus.CANCELLED);
+
+        paymentRepository.findByOrder_Id(orderId)
+                .filter(payment -> payment.getStatus() == PaymentStatus.PENDING)
+                .ifPresent(payment -> {
+                    payment.setStatus(PaymentStatus.CANCELLED);
+                    paymentRepository.save(payment);
+                });
 
         Order cancelledOrder = orderRepository.save(order);
 
@@ -322,6 +362,16 @@ public class OrderService {
         response.setStatus(order.getStatus());
 
         return response;
+    }
+
+    private void evictProductCache(Long productId) {
+        if (cacheManager == null || productId == null) {
+            return;
+        }
+        Cache cache = cacheManager.getCache("products");
+        if (cache != null) {
+            cache.evict(productId);
+        }
     }
 
     // =========================
@@ -377,7 +427,6 @@ public class OrderService {
         return response;
     }
 
-
     // =========================
     // ORDER ITEM → RESPONSE DTO
     // =========================
@@ -393,21 +442,6 @@ public class OrderService {
         response.setQuantity(item.getQuantity());
         response.setPrice(item.getPrice());
         response.setSubtotal(item.getSubtotal());
-
-        return response;
-    }
-
-    private AdminOrderResponseDto mapToAdminResponse(Order order) {
-
-        AdminOrderResponseDto response =
-                new AdminOrderResponseDto();
-
-        response.setOrderId(order.getId());
-        response.setUserId(order.getUser().getId());
-        response.setUsername(order.getUser().getUsername());
-        response.setStatus(order.getStatus());
-        response.setTotalAmount(order.getTotalAmount());
-        response.setCreatedAt(order.getCreatedAt());
 
         return response;
     }

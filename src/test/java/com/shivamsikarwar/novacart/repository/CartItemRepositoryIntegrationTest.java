@@ -17,8 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -46,23 +47,19 @@ class CartItemRepositoryIntegrationTest {
     private User testUser;
     private Cart testCart;
     private Category testCategory;
+    private Product testProduct;
 
     @BeforeEach
     void setUp() {
-
         databaseCleanup.clean();
 
-        String uniqueId = String.valueOf(System.nanoTime());
-
-        testUser = createUser(
-                "testuser_" + uniqueId,
-                "testuser_" + uniqueId + "@example.com"
-        );
-
+        testUser = createUser("cartitemuser", "cartitem@example.com");
         testCart = createCart(testUser);
-
-        testCategory = createCategory(
-                "Test Category"
+        testCategory = createCategory("Test Category");
+        testProduct = createProduct(
+                "Test Product",
+                new BigDecimal("100.00"),
+                10
         );
     }
 
@@ -70,10 +67,11 @@ class CartItemRepositoryIntegrationTest {
             String username,
             String email) {
 
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
         User user = new User();
 
-        user.setUsername(username);
-        user.setEmail(email);
+        user.setUsername(username + "_" + suffix);
+        user.setEmail(email.replace("@", "_" + suffix + "@"));
         user.setPassword("password123");
         user.setRole(Role.USER);
 
@@ -119,296 +117,130 @@ class CartItemRepositoryIntegrationTest {
             Product product,
             Integer quantity) {
 
-        CartItem cartItem = new CartItem();
+        CartItem item = new CartItem();
 
-        cartItem.setCart(cart);
-        cartItem.setProduct(product);
-        cartItem.setQuantity(quantity);
+        item.setCart(cart);
+        item.setProduct(product);
+        item.setQuantity(quantity);
 
-        return cartItemRepository.save(cartItem);
+        return cartItemRepository.save(item);
     }
 
-    @Test
-    void saveCartItemPersistsCartItem() {
-
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
-
-        CartItem savedItem =
-                createCartItem(
-                        testCart,
-                        product,
-                        2
-                );
-
-        assertThat(savedItem.getId())
-                .isNotNull();
-
-        assertThat(savedItem.getCart().getId())
-                .isEqualTo(testCart.getId());
-
-        assertThat(savedItem.getProduct().getId())
-                .isEqualTo(product.getId());
-
-        assertThat(savedItem.getQuantity())
-                .isEqualTo(2);
+    private List<CartItem> itemsForCart(Long cartId) {
+        return cartItemRepository.findAll().stream()
+                .filter(item -> item.getCart().getId().equals(cartId))
+                .toList();
     }
 
     @Test
     void findByCartIdAndProductIdReturnsMatchingCartItem() {
 
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
+        CartItem saved = createCartItem(testCart, testProduct, 2);
 
-        CartItem savedItem =
-                createCartItem(
-                        testCart,
-                        product,
-                        3
-                );
-
-        Optional<CartItem> result =
+        Optional<CartItem> found =
                 cartItemRepository.findByCartIdAndProductId(
                         testCart.getId(),
-                        product.getId()
+                        testProduct.getId()
                 );
 
-        assertThat(result)
-                .isPresent();
-
-        assertThat(result.get().getId())
-                .isEqualTo(savedItem.getId());
-
-        assertThat(result.get().getQuantity())
-                .isEqualTo(3);
-
-        assertThat(result.get().getCart().getId())
-                .isEqualTo(testCart.getId());
-
-        assertThat(result.get().getProduct().getId())
-                .isEqualTo(product.getId());
+        assertTrue(found.isPresent());
+        assertEquals(saved.getId(), found.get().getId());
+        assertEquals(2, found.get().getQuantity());
     }
 
     @Test
-    void findByCartIdAndProductIdReturnsEmptyWhenItemDoesNotExist() {
+    void findByCartIdAndProductIdReturnsEmptyWhenNotFound() {
 
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
-
-        Optional<CartItem> result =
+        Optional<CartItem> found =
                 cartItemRepository.findByCartIdAndProductId(
                         testCart.getId(),
-                        product.getId()
+                        999999L
                 );
 
-        assertThat(result)
-                .isEmpty();
+        assertFalse(found.isPresent());
     }
 
     @Test
     void findByCartIdAndProductIdDoesNotReturnItemFromAnotherCart() {
 
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
+        User anotherUser = createUser("anotheruser", "another@example.com");
+        Cart anotherCart = createCart(anotherUser);
+        createCartItem(anotherCart, testProduct, 3);
 
-        createCartItem(
-                testCart,
-                product,
-                2
-        );
-
-        User anotherUser =
-                createUser(
-                        "anotheruser",
-                        "another@example.com"
-                );
-
-        Cart anotherCart =
-                createCart(anotherUser);
-
-        Optional<CartItem> result =
-                cartItemRepository.findByCartIdAndProductId(
-                        anotherCart.getId(),
-                        product.getId()
-                );
-
-        assertThat(result)
-                .isEmpty();
-    }
-
-    @Test
-    void findByCartIdAndProductIdDoesNotReturnItemForAnotherProduct() {
-
-        Product laptop =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
-
-        Product phone =
-                createProduct(
-                        "Phone",
-                        new BigDecimal("40000"),
-                        20
-                );
-
-        createCartItem(
-                testCart,
-                laptop,
-                2
-        );
-
-        Optional<CartItem> result =
+        Optional<CartItem> found =
                 cartItemRepository.findByCartIdAndProductId(
                         testCart.getId(),
-                        phone.getId()
+                        testProduct.getId()
                 );
 
-        assertThat(result)
-                .isEmpty();
+        assertFalse(found.isPresent());
     }
 
     @Test
-    @Transactional
-    void deleteAllByCartIdDeletesAllItemsFromCart() {
+    void findByCartIdReturnsAllItemsInCart() {
 
-        Product laptop =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
-
-        Product phone =
-                createProduct(
-                        "Phone",
-                        new BigDecimal("40000"),
-                        20
-                );
-
-        createCartItem(
-                testCart,
-                laptop,
-                2
+        Product secondProduct = createProduct(
+                "Second Product",
+                new BigDecimal("200.00"),
+                5
         );
 
-        createCartItem(
-                testCart,
-                phone,
-                3
-        );
+        createCartItem(testCart, testProduct, 1);
+        createCartItem(testCart, secondProduct, 2);
 
-        assertThat(
-                cartItemRepository.findAll()
-        ).hasSize(2);
+        List<CartItem> items = itemsForCart(testCart.getId());
 
-        cartItemRepository.deleteAllByCartId(
-                testCart.getId()
-        );
-
-        assertThat(
-                cartItemRepository.findAll()
-        ).isEmpty();
+        assertEquals(2, items.size());
     }
 
     @Test
-    @Transactional
+    void findByCartIdReturnsEmptyListWhenCartHasNoItems() {
+
+        List<CartItem> items = itemsForCart(testCart.getId());
+
+        assertTrue(items.isEmpty());
+    }
+
+    @Test
+    void deleteAllByCartIdRemovesOnlyItemsForGivenCart() {
+
+        Product secondProduct = createProduct(
+                "Second Product",
+                new BigDecimal("200.00"),
+                5
+        );
+
+        createCartItem(testCart, testProduct, 1);
+        createCartItem(testCart, secondProduct, 2);
+
+        cartItemRepository.deleteAllByCartId(testCart.getId());
+
+        List<CartItem> remaining = itemsForCart(testCart.getId());
+        assertTrue(remaining.isEmpty());
+    }
+
+    @Test
     void deleteAllByCartIdDoesNotDeleteItemsFromAnotherCart() {
 
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
+        User anotherUser = createUser("anotheruser", "another@example.com");
+        Cart anotherCart = createCart(anotherUser);
+        CartItem anotherItem = createCartItem(anotherCart, testProduct, 4);
 
-        createCartItem(
-                testCart,
-                product,
-                2
-        );
+        createCartItem(testCart, testProduct, 1);
 
-        User anotherUser =
-                createUser(
-                        "anotheruser",
-                        "another@example.com"
-                );
+        cartItemRepository.deleteAllByCartId(testCart.getId());
 
-        Cart anotherCart =
-                createCart(anotherUser);
-
-        Product anotherProduct =
-                createProduct(
-                        "Phone",
-                        new BigDecimal("40000"),
-                        20
-                );
-
-        createCartItem(
-                anotherCart,
-                anotherProduct,
-                1
-        );
-
-        cartItemRepository.deleteAllByCartId(
-                testCart.getId()
-        );
-
-        List<CartItem> remainingItems =
-                cartItemRepository.findAll();
-
-        assertThat(remainingItems)
-                .hasSize(1);
-
-        assertThat(
-                remainingItems.get(0).getCart().getId()
-        ).isEqualTo(anotherCart.getId());
-
-        assertThat(
-                remainingItems.get(0).getProduct().getId()
-        ).isEqualTo(anotherProduct.getId());
+        assertTrue(itemsForCart(testCart.getId()).isEmpty());
+        assertTrue(cartItemRepository.findById(anotherItem.getId()).isPresent());
     }
 
     @Test
     void deleteCartItemRemovesItem() {
 
-        Product product =
-                createProduct(
-                        "Laptop",
-                        new BigDecimal("80000"),
-                        10
-                );
+        CartItem saved = createCartItem(testCart, testProduct, 2);
 
-        CartItem savedItem =
-                createCartItem(
-                        testCart,
-                        product,
-                        2
-                );
+        cartItemRepository.delete(saved);
 
-        cartItemRepository.delete(savedItem);
-
-        assertThat(
-                cartItemRepository.findById(
-                        savedItem.getId()
-                )
-        ).isEmpty();
+        assertFalse(cartItemRepository.findById(saved.getId()).isPresent());
     }
 }

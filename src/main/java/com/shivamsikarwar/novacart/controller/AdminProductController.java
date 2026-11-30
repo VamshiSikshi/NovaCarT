@@ -3,6 +3,7 @@ package com.shivamsikarwar.novacart.controller;
 import com.shivamsikarwar.novacart.dto.ProductResponseDto;
 import com.shivamsikarwar.novacart.dto.ProductRequestDto;
 import com.shivamsikarwar.novacart.service.ProductService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,7 +48,7 @@ public class AdminProductController {
 
     @PostMapping
     public ResponseEntity<ProductResponseDto> createProduct(
-            @RequestBody ProductRequestDto request) {
+            @Valid @RequestBody ProductRequestDto request) {
 
         return ResponseEntity.ok(
                 productService.createProduct(request)
@@ -61,7 +62,7 @@ public class AdminProductController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponseDto> updateProduct(
             @PathVariable Long id,
-            @RequestBody ProductRequestDto request) {
+            @Valid @RequestBody ProductRequestDto request) {
 
         return ResponseEntity.ok(
                 productService.updateProduct(id, request)

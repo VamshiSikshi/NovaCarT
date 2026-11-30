@@ -1,11 +1,16 @@
 import { Navigate, Outlet } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 function AdminRoute() {
   const { isAuthenticated, user, loading } = useAuth()
 
-  if (loading) {
-    return <p>Loading...</p>
+  if (loading || (isAuthenticated && !user)) {
+    return (
+      <div className="admin-state">
+        <div className="admin-spinner" />
+        <p>Verifying admin access...</p>
+      </div>
+    )
   }
 
   if (!isAuthenticated) {

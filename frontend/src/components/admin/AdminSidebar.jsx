@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 
 function Icon({ name }) {
   const common = {
@@ -90,8 +90,9 @@ function AdminSidebar({ isOpen, onClose }) {
       <div className="admin-sidebar-top">
         <div className="admin-sidebar-brand-row">
           <NavLink
-            to="/admin"
+            to="/"
             className="admin-sidebar-brand"
+            title="Go to NovaCart Store"
             onClick={onClose}
           >
             <span className="admin-brand-symbol">N</span>

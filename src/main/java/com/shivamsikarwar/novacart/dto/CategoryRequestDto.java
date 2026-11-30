@@ -9,10 +9,22 @@ import lombok.Setter;
 @Setter
 public class CategoryRequestDto {
 
-    @NotBlank(message="Category name is required")
-    @Size(max=50, message="Category name cannot exceed 50 characters")
+    @NotBlank(message = "Category name is required")
+    @Size(max = 100, message = "Category name cannot exceed 100 characters")
     private String name;
 
-    @Size(max=500, message="Description cannot exceed 500 characters")
+    @Size(max = 120, message = "Slug cannot exceed 120 characters")
+    private String slug;
+
+    @Size(max = 500, message = "Description cannot exceed 500 characters")
     private String description;
+
+    @Size(max = 500, message = "Image URL cannot exceed 500 characters")
+    private String imageUrl;
+
+    private Boolean isActive;
+
+    private Integer displayOrder;
+
+    private Long parentId;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import '../../styles/profile.css'
 import {
   getMyProfile,
@@ -41,10 +41,9 @@ function ProfilePage() {
         })
 
         setImageError(false)
-      } catch (error) {
+      } catch (err) {
         setError(
-          error.response?.data?.message ||
-            'Failed to load profile.'
+          err.response?.data?.message || 'Failed to load profile.'
         )
       } finally {
         setLoading(false)
@@ -75,7 +74,6 @@ function ProfilePage() {
 
     setError('')
     setSuccess('')
-
     setSaving(true)
 
     try {
@@ -90,12 +88,10 @@ function ProfilePage() {
       })
 
       setImageError(false)
-
       setSuccess('Profile updated successfully.')
-    } catch (error) {
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
-          'Failed to update profile.'
+        err.response?.data?.message || 'Failed to update profile.'
       )
     } finally {
       setSaving(false)
@@ -106,96 +102,83 @@ function ProfilePage() {
     return (
       <main className="profile-page">
         <div className="profile-container">
-          <p>Loading profile...</p>
+          <div className="profile-loading">
+            <span className="profile-spinner" />
+            <p>Loading profile...</p>
+          </div>
         </div>
       </main>
     )
   }
 
+  const fullDisplayName =
+    [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
+    user?.username ||
+    'NovaCart Member'
+
   return (
     <main className="profile-page">
-
       <div className="profile-container">
-
-        <div className="profile-heading">
-          <p className="profile-eyebrow">
-            ACCOUNT
-          </p>
-
+        <header className="profile-heading">
+          <p className="profile-eyebrow">NOVACART / ACCOUNT</p>
           <h1>
-            My Profile
+            My Profile<span>.</span>
           </h1>
-
           <p>
-            Manage your personal information and profile details.
+            Manage your personal information, contact details, and public bio.
           </p>
-        </div>
+        </header>
 
         {error && (
-          <div
-            className="profile-error"
-            role="alert"
-          >
-            {error}
+          <div className="profile-error" role="alert">
+            <span>!</span>
+            <p>{error}</p>
           </div>
         )}
 
         {success && (
-          <div
-            className="profile-success"
-            role="status"
-          >
-            {success}
+          <div className="profile-success" role="status">
+            <span>✓</span>
+            <p>{success}</p>
           </div>
         )}
 
-        <form
-          className="profile-form"
-          onSubmit={handleSubmit}
-        >
-            <div className="profile-avatar-section">
-
-              {profile.profileImage && !imageError ? (
-                <img
-                  src={profile.profileImage}
-                  alt="Profile"
-                  className="profile-avatar"
-                  onError={() => setImageError(true)}
-                />
-              ) : (
-                <div className="profile-avatar profile-avatar-placeholder">
-                  {user?.username?.charAt(0).toUpperCase() || '?'}
-                </div>
-              )}
-
-              <div className="profile-avatar-info">
-                <h2>{user?.username}</h2>
-                <p>Update your profile information below.</p>
+        <form className="profile-form" onSubmit={handleSubmit}>
+          <div className="profile-avatar-section">
+            {profile.profileImage && !imageError ? (
+              <img
+                src={profile.profileImage}
+                alt="Profile"
+                className="profile-avatar"
+                onError={() => setImageError(true)}
+              />
+            ) : (
+              <div className="profile-avatar profile-avatar-placeholder">
+                {user?.username?.charAt(0).toUpperCase() || '?'}
               </div>
+            )}
 
+            <div className="profile-avatar-info">
+              <h2>{fullDisplayName}</h2>
+              <p>Update your profile details and avatar below.</p>
             </div>
+          </div>
 
           <div className="profile-account-info">
-
-            <div>
+            <div className="profile-account-tile">
               <span>Username</span>
               <strong>{user?.username || '—'}</strong>
             </div>
 
-            <div>
+            <div className="profile-account-tile">
               <span>Email</span>
               <strong>{user?.email || '—'}</strong>
             </div>
-
           </div>
 
           <div className="profile-fields">
-
             <div className="profile-field">
-              <label htmlFor="firstName">
-                First name
-              </label>
-
+              <label htmlFor="firstName">First name</label>
               <input
                 id="firstName"
                 name="firstName"
@@ -209,10 +192,7 @@ function ProfilePage() {
             </div>
 
             <div className="profile-field">
-              <label htmlFor="lastName">
-                Last name
-              </label>
-
+              <label htmlFor="lastName">Last name</label>
               <input
                 id="lastName"
                 name="lastName"
@@ -226,10 +206,7 @@ function ProfilePage() {
             </div>
 
             <div className="profile-field">
-              <label htmlFor="phone">
-                Phone
-              </label>
-
+              <label htmlFor="phone">Phone</label>
               <input
                 id="phone"
                 name="phone"
@@ -243,27 +220,7 @@ function ProfilePage() {
             </div>
 
             <div className="profile-field profile-field-full">
-              <label htmlFor="bio">
-                Bio
-              </label>
-
-              <textarea
-                id="bio"
-                name="bio"
-                value={profile.bio}
-                onChange={handleChange}
-                maxLength={500}
-                disabled={saving}
-                placeholder="Tell us a little about yourself"
-                rows={5}
-              />
-            </div>
-
-            <div className="profile-field profile-field-full">
-              <label htmlFor="profileImage">
-                Profile image URL
-              </label>
-
+              <label htmlFor="profileImage">Profile image URL</label>
               <input
                 id="profileImage"
                 name="profileImage"
@@ -276,16 +233,35 @@ function ProfilePage() {
               />
             </div>
 
+            <div className="profile-field profile-field-full">
+              <div className="profile-label-row">
+                <label htmlFor="bio">Bio</label>
+                <span className="profile-char-count">
+                  {profile.bio.length}/500
+                </span>
+              </div>
+
+              <textarea
+                id="bio"
+                name="bio"
+                value={profile.bio}
+                onChange={handleChange}
+                maxLength={500}
+                disabled={saving}
+                placeholder="Tell us a little about yourself"
+                rows={4}
+              />
+            </div>
           </div>
 
           <div className="profile-actions">
-
             <button
               type="submit"
               className="profile-save-button"
               disabled={saving}
             >
-              {saving ? 'Saving...' : 'Save changes'}
+              <span>{saving ? 'Saving...' : 'Save changes'}</span>
+              <span>→</span>
             </button>
 
             <button
@@ -294,15 +270,11 @@ function ProfilePage() {
               onClick={() => navigate('/products')}
               disabled={saving}
             >
-              Back to products
+              ← Back to products
             </button>
-
           </div>
-
         </form>
-
       </div>
-
     </main>
   )
 }

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/axios'
+import '../../styles/auth.css'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -21,28 +24,33 @@ function ForgotPasswordPage() {
       return
     }
 
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      setError('Please enter a valid email address.')
+      return
+    }
+
     setLoading(true)
 
     try {
-      const response = await api.post(
-        '/api/auth/forgot-password',
-        {
-          email: trimmedEmail,
-        }
-      )
+      const response = await api.post('/api/auth/forgot-password', {
+        email: trimmedEmail,
+      })
 
-      setSuccess(response.data)
+      const confirmationMessage =
+        typeof response.data === 'string'
+          ? response.data
+          : response.data?.message ||
+            'If an account exists with that email, a reset link has been sent.'
+
+      setSuccess(confirmationMessage)
       setEmail('')
-    } catch (error) {
-      if (error.response?.status === 400) {
+    } catch (err) {
+      if (err.response?.status === 400) {
         setError(
-          error.response?.data?.message ||
-            'Please enter a valid email address.'
+          err.response?.data?.message || 'Please enter a valid email address.'
         )
       } else {
-        setError(
-          'Something went wrong. Please try again later.'
-        )
+        setError('Something went wrong. Please try again later.')
       }
     } finally {
       setLoading(false)
@@ -52,19 +60,14 @@ function ForgotPasswordPage() {
   return (
     <main className="auth-page">
       <div className="auth-shell">
-
         {/* LEFT BRAND PANEL */}
         <section className="auth-brand-panel auth-recovery-panel">
-
           <div className="auth-brand-logo">
             Nova<span>Cart</span>
           </div>
 
           <div className="auth-brand-content">
-
-            <p className="auth-brand-eyebrow">
-              ACCOUNT RECOVERY
-            </p>
+            <p className="auth-brand-eyebrow">ACCOUNT RECOVERY</p>
 
             <h1>
               Reset your
@@ -73,97 +76,60 @@ function ForgotPasswordPage() {
             </h1>
 
             <p className="auth-brand-description">
-              Don't worry. Getting back into your NovaCart
-              account only takes a few simple steps.
+              Don&apos;t worry. Getting back into your NovaCart account only
+              takes a few simple steps.
             </p>
 
             <div className="auth-benefits">
-
               <div className="auth-benefit">
-                <div className="auth-benefit-icon">
-                  ✉
-                </div>
-
+                <div className="auth-benefit-icon">✉</div>
                 <div>
-                  <strong>Quick & secure</strong>
-                  <span>
-                    Receive a secure reset link
-                  </span>
+                  <strong>Quick &amp; secure</strong>
+                  <span>Receive a secure reset link</span>
                 </div>
               </div>
 
               <div className="auth-benefit">
-                <div className="auth-benefit-icon">
-                  ✓
-                </div>
-
+                <div className="auth-benefit-icon">✓</div>
                 <div>
-                  <strong>Private & protected</strong>
-                  <span>
-                    Your account stays secure
-                  </span>
+                  <strong>Private &amp; protected</strong>
+                  <span>Your account stays secure</span>
                 </div>
               </div>
 
               <div className="auth-benefit">
-                <div className="auth-benefit-icon">
-                  →
-                </div>
-
+                <div className="auth-benefit-icon">→</div>
                 <div>
                   <strong>Back to shopping</strong>
-                  <span>
-                    Regain access in just a few steps
-                  </span>
+                  <span>Regain access in just a few steps</span>
                 </div>
               </div>
-
             </div>
-
           </div>
 
-          <div className="auth-brand-footer">
-            Shop smarter. Live better.
-          </div>
-
+          <div className="auth-brand-footer">Shop smarter. Live better.</div>
         </section>
 
         {/* FORM PANEL */}
         <section className="auth-form-panel">
-
           <div className="auth-form-content">
-
             <div className="auth-form-heading">
-
-              <p className="auth-eyebrow">
-                ACCOUNT RECOVERY
-              </p>
-
-              <h2>
-                Forgot password?
-              </h2>
-
+              <p className="auth-eyebrow">ACCOUNT RECOVERY</p>
+              <h2>Forgot password?</h2>
               <p>
-                Enter your email address and we'll send you
-                a secure link to reset your password.
+                Enter your email address and we&apos;ll send you a secure link
+                to reset your password.
               </p>
-
             </div>
 
             {success && (
-              <div
-                className="auth-success"
-                role="status"
-              >
+              <div className="auth-success" role="status">
                 {success}
               </div>
             )}
 
             {error && (
-              <div
-                className="auth-error"
-                role="alert"
-              >
+              <div className="auth-error" role="alert">
                 {error}
               </div>
             )}
@@ -171,14 +137,10 @@ function ForgotPasswordPage() {
             <form
               className="auth-form"
               onSubmit={handleSubmit}
+              noValidate
             >
-
               <div className="auth-field">
-
-                <label htmlFor="forgot-email">
-                  Email address
-                </label>
-
+                <label htmlFor="forgot-email">Email address</label>
                 <input
                   id="forgot-email"
                   type="email"
@@ -192,7 +154,6 @@ function ForgotPasswordPage() {
                   autoComplete="email"
                   disabled={loading}
                 />
-
               </div>
 
               <button
@@ -200,45 +161,29 @@ function ForgotPasswordPage() {
                 className="auth-submit"
                 disabled={loading}
               >
-                {loading
-                  ? 'Sending...'
-                  : 'Send reset link'}
+                {loading ? 'Sending...' : 'Send reset link'}
               </button>
-
             </form>
 
             <div className="auth-divider">
               <span>OR</span>
             </div>
 
-            <Link
-              to="/login"
-              className="auth-back-link"
-            >
+            <Link to="/login" className="auth-back-link">
               ← Back to Login
             </Link>
 
             <div className="auth-help-box">
-
-              <div className="auth-help-icon">
-                ?
-              </div>
-
+              <div className="auth-help-icon">?</div>
               <div>
                 <strong>Need help?</strong>
-
                 <p>
-                  If you don't receive the email,
-                  check your spam folder.
+                  If you don&apos;t receive the email, check your spam folder.
                 </p>
               </div>
-
             </div>
-
           </div>
-
         </section>
-
       </div>
     </main>
   )

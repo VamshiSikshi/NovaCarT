@@ -1,5 +1,5 @@
-import { useLocation } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
 
 const pageNames = {
   '/admin': 'Dashboard',
@@ -16,9 +16,11 @@ function AdminHeader({ onMenuClick }) {
 
   const pageTitle =
     pageNames[location.pathname] ||
-    (location.pathname.includes('/orders/') ? 'Order Details' :
-      location.pathname.includes('/payments/') ? 'Payment Details' :
-        'Admin')
+    (location.pathname.includes('/orders/')
+      ? 'Order Details'
+      : location.pathname.includes('/payments/')
+        ? 'Payment Details'
+        : 'Admin')
 
   const initial =
     user?.username?.trim()?.charAt(0)?.toUpperCase() || 'A'
@@ -39,7 +41,7 @@ function AdminHeader({ onMenuClick }) {
 
         <div className="admin-header-page">
           <div className="admin-breadcrumb">
-            <span>NovaCart</span>
+            <Link to="/">NovaCart</Link>
             <span className="admin-breadcrumb-separator">/</span>
             <strong>{pageTitle}</strong>
           </div>

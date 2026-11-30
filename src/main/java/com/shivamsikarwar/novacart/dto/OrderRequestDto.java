@@ -1,7 +1,9 @@
+
 package com.shivamsikarwar.novacart.dto;
 
-import jakarta.validation.constraints.NotNull;
+import com.shivamsikarwar.novacart.entity.PaymentMethod;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,4 +18,7 @@ public class OrderRequestDto {
 
     @NotEmpty(message = "Order must contain at least one item")
     private List<OrderItemRequestDto> items;
+
+    @NotNull(message = "Payment method is required")
+    private PaymentMethod paymentMethod;
 }

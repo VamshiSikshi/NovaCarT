@@ -41,11 +41,7 @@ public class ProductService {
     public ProductResponseDto createProduct(
             ProductRequestDto request) {
 
-        if (request.getPrice().compareTo(request.getOriginalPrice()) > 0) {
-            throw new IllegalArgumentException(
-                    "Selling price cannot be greater than original price"
-            );
-        }
+        validatePrices(request);
 
         Category category =
                 findCategoryById(request.getCategoryId());
@@ -64,7 +60,6 @@ public class ProductService {
 
         Page<Product> productPage =
                 productRepository.findAllWithCategory(pageable);
-
 
         return productPage.map(this::toResponseDto);
     }
@@ -89,22 +84,21 @@ public class ProductService {
             Long id,
             ProductRequestDto request) {
 
-        if (request.getPrice().compareTo(request.getOriginalPrice()) > 0) {
-            throw new IllegalArgumentException(
-                    "Selling price cannot be greater than original price"
-            );
-        }
-
-
         Product product =
                 findProductById(id);
+
+        validatePrices(request);
 
         Category category =
                 findCategoryById(request.getCategoryId());
 
+        BigDecimal effectiveOriginalPrice = request.getOriginalPrice() != null
+                ? request.getOriginalPrice()
+                : request.getPrice();
+
         product.setName(request.getName());
         product.setDescription(request.getDescription());
-        product.setOriginalPrice(request.getOriginalPrice());
+        product.setOriginalPrice(effectiveOriginalPrice);
         product.setPrice(request.getPrice());
         product.setStock(request.getStock());
         product.setImageUrl(request.getImageUrl());
@@ -128,6 +122,16 @@ public class ProductService {
                 findProductById(id);
 
         productRepository.delete(product);
+    }
+
+    private void validatePrices(ProductRequestDto request) {
+        if (request.getPrice() != null
+                && request.getOriginalPrice() != null
+                && request.getPrice().compareTo(request.getOriginalPrice()) > 0) {
+            throw new IllegalArgumentException(
+                    "Selling price cannot be greater than original price"
+            );
+        }
     }
 
     // =========================
@@ -318,12 +322,14 @@ public class ProductService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "products", allEntries = true)
     @Transactional
     public int increaseAllPrices() {
         return productRepository.increaseAllPrices();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "products", allEntries = true)
     @Transactional
     public int deleteOutOfStockProducts() {
         return productRepository.deleteOutOfStockProducts();
@@ -366,11 +372,9 @@ public class ProductService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @CachePut(value = "products", key = "#productId")
     @Transactional
-    public ProductResponseDto updateStock(
-            Long productId,
-            Integer stock) {
-
+    public ProductResponseDto updateStock(Long productId, Integer stock) {
         if (stock == null || stock < 0) {
             throw new IllegalArgumentException(
                     "Stock cannot be negative"
@@ -418,9 +422,13 @@ public class ProductService {
 
         Product product = new Product();
 
+        BigDecimal effectiveOriginalPrice = request.getOriginalPrice() != null
+                ? request.getOriginalPrice()
+                : request.getPrice();
+
         product.setName(request.getName());
         product.setDescription(request.getDescription());
-        product.setOriginalPrice(request.getOriginalPrice());
+        product.setOriginalPrice(effectiveOriginalPrice);
         product.setPrice(request.getPrice());
         product.setStock(request.getStock());
         product.setImageUrl(request.getImageUrl());
